@@ -1,4 +1,5 @@
-package com.comprog2;
+package com.comprog2.main;
+import com.comprog2.model.Attendance; //import attendance model 
 
 // ===== IMPORTS =====
 // BufferedReader allows rading text files line by line
@@ -25,25 +26,25 @@ import java.util.List;
 // declare a PayrollSystem
 // all program logic exists inside this class
 
-
-//Parsing the CSV used for the Payroll and EMployee Info
-class Attendance {
-    String empNo;
-    int month;
-    int day;
-    int year;
-    LocalTime login;
-    LocalTime logout;
-    
-    public Attendance(String empNo, int month, int day, int year, LocalTime login, LocalTime logout) {
-        this.empNo = empNo;
-        this.month = month;
-        this.day = day;
-        this.year = year;
-        this.login = login;
-        this.logout = logout;
-    }
-}
+// moved to another class Attendance
+////Parsing the CSV used for the Payroll and EMployee Info
+//class Attendance {
+//    String empNo;
+//    int month;
+//    int day;
+//    int year;
+//    LocalTime login;
+//    LocalTime logout;
+//    
+//    public Attendance(String empNo, int month, int day, int year, LocalTime login, LocalTime logout) {
+//        this.empNo = empNo;
+//        this.month = month;
+//        this.day = day;
+//        this.year = year;
+//        this.login = login;
+//        this.logout = logout;
+//    }
+//}
 
 public class MotorphPayrollSystem {
     
@@ -130,13 +131,13 @@ public class MotorphPayrollSystem {
         double secondHalf = 0; // stores total hours from day 16-end
         
         for(Attendance rec : records) {
-            if (!rec.empNo.equals(empNo))
+            if (!rec.getEmpNo().equals(empNo))
                 continue;
-            if (rec.year != YEAR || rec.month != month)
+            if (rec.getYear() != YEAR || rec.getMonth() != month)
                 continue;
-            double hours = computeHours(rec.login, rec.logout);
+            double hours = computeHours(rec.getLogin(), rec.getLogout());
             
-            if (rec.day <= 15) {
+            if (rec.getDay() <= 15) {
                 firstHalf += hours;
             } else {
                 secondHalf += hours;
