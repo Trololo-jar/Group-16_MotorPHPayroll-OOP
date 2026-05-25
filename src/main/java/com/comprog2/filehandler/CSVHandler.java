@@ -2,9 +2,14 @@ package com.comprog2.filehandler;
 
 import com.comprog2.model.Attendance;
 import com.comprog2.model.Employee;
+
+// BufferedReader allows rading text files line by line
 import java.io.BufferedReader;
+// FileReader allows opening and reading files from the file system or computer
 import java.io.FileReader;
+// LocalTime represents aaa specific time without date -- to be used for logging in and logging out like 8:30
 import java.time.LocalTime;
+// DateTimeFormatter allows parsing time strings like "15:00" into LocalTime objects or in simpler terms, it converts text like "15:00" into a usable time object
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
