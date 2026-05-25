@@ -45,6 +45,14 @@ public class LoginGUI extends JFrame {
         PAYROLL_STAFF
     }
 
+    // Fixed login values based on current requirement.
+    private static final String EMPLOYEE_USERNAME = "employee";
+    private static final String PAYROLL_STAFF_USERNAME = "payroll_staff";
+    private static final String DEFAULT_PASSWORD = "12345";
+
+    // Current account-to-employee mapping for employee login.
+    private static final String DEFAULT_EMPLOYEE_ACCOUNT_EMP_NO = "10001";
+
     private static final String[] MONTH_NAMES = {
             "", "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
@@ -75,6 +83,7 @@ public class LoginGUI extends JFrame {
     private JTextField empNoFieldPayroll;
     private JTextArea outputAreaPayroll;
     private UserRole currentRole;
+    private String loggedInEmployeeNo;
 
     // Builds the main window and loads data from CSV files.
     public LoginGUI() {
@@ -92,9 +101,11 @@ public class LoginGUI extends JFrame {
 
     // Creates the card layout and registers all screens.
     private void initComponents() {
+        // CardLayout lets us switch screens in one window.
         cards = new CardLayout();
         cardPanel = new JPanel(cards);
 
+        // Register each screen with a key name.
         cardPanel.add(createLoginPanel(), "login");
         cardPanel.add(createEmployeePanel(), "employee");
         cardPanel.add(createPayrollPanel(), "payroll");
@@ -112,6 +123,7 @@ public class LoginGUI extends JFrame {
         title.setFont(new Font("Segoe UI", Font.BOLD, 28));
         panel.add(title, BorderLayout.NORTH);
 
+        // Center form area for username and password.
         JPanel form = new JPanel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(8, 8, 8, 8);
@@ -134,6 +146,7 @@ public class LoginGUI extends JFrame {
 
         panel.add(form, BorderLayout.CENTER);
 
+        // Login button triggers credential checking.
         JButton loginButton = new JButton("Login");
         loginButton.addActionListener(e -> onLogin());
 
@@ -176,12 +189,9 @@ public class LoginGUI extends JFrame {
 
         gbc.gridx = 1;
         empNoFieldEmployee = new JTextField(16);
+        // Employee cannot edit this to prevent viewing other employee records.
+        empNoFieldEmployee.setEditable(false);
         profileBox.add(empNoFieldEmployee, gbc);
-
-        gbc.gridx = 2;
-        JButton loadProfileButton = new JButton("View Details");
-        loadProfileButton.addActionListener(e -> loadEmployeeProfile());
-        profileBox.add(loadProfileButton, gbc);
 
         gbc.gridx = 0;
         gbc.gridy = 1;
@@ -214,6 +224,7 @@ public class LoginGUI extends JFrame {
 
         panel.add(profileBox, BorderLayout.CENTER);
 
+        // Enabled only after valid employee details are loaded.
         showComputationButton = new JButton("Show computation");
         showComputationButton.setEnabled(false);
         showComputationButton.addActionListener(e -> showEmployeeComputation());
@@ -245,6 +256,7 @@ public class LoginGUI extends JFrame {
 
         JPanel menuButtons = new JPanel(new GridLayout(0, 1, 0, 8));
 
+        // Payroll staff action buttons.
         JButton oneEmpButton = new JButton("Process Payroll (Single Employee)");
         oneEmpButton.addActionListener(e -> displayPayrollForOne());
         menuButtons.add(oneEmpButton);
@@ -272,6 +284,7 @@ public class LoginGUI extends JFrame {
         JPanel outputPanel = new JPanel(new BorderLayout(0, 10));
         outputPanel.setBorder(BorderFactory.createTitledBorder("EMPLOYEE DETAILS / PAYROLL OUTPUT"));
 
+        // Shared input field used by payroll dashboard actions.
         JPanel employeeInputRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         employeeInputRow.add(new JLabel("Enter Employee Number:"));
         empNoFieldPayroll = new JTextField(20);
@@ -293,9 +306,11 @@ public class LoginGUI extends JFrame {
 
     // Handles login button action and routes user to the correct dashboard.
     private void onLogin() {
+        // Step 1: Read values from login form.
         String username = usernameField.getText().trim();
         String password = new String(passwordField.getPassword()).trim();
 
+        // Step 2: Validate credentials.
         UserRole role = authenticate(username, password);
         if (role == null) {
             JOptionPane.showMessageDialog(this,
@@ -306,24 +321,50 @@ public class LoginGUI extends JFrame {
         }
 
         if (role == UserRole.EMPLOYEE) {
+            // Step 3A: Resolve which employee number is tied to this account.
+            String accountEmpNo = resolveEmployeeAccountEmpNo(username);
+            if (accountEmpNo == null) {
+                JOptionPane.showMessageDialog(this,
+                        "Employee account is not mapped to an employee number.",
+                        "Login Failed",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            // Step 4A: Ask employee to confirm employee number before access.
+            if (!promptEmployeeNumberVerification(accountEmpNo)) {
+                usernameField.setText("");
+                passwordField.setText("");
+                cards.show(cardPanel, "login");
+                return;
+            }
+
+            // Step 5A: Save employee session and open employee screen.
             currentRole = UserRole.EMPLOYEE;
+            loggedInEmployeeNo = accountEmpNo;
             loggedInAsLabel.setText("Logged in as Employee");
             clearEmployeeProfile();
+            loadEmployeeProfile();
             cards.show(cardPanel, "employee");
         } else {
+            // Step 3B: Payroll staff goes directly to payroll dashboard.
             currentRole = UserRole.PAYROLL_STAFF;
+            loggedInEmployeeNo = null;
             empNoFieldPayroll.setText("");
             outputAreaPayroll.setText("");
             cards.show(cardPanel, "payroll");
         }
 
+        // Clear login input for safety and cleaner next login.
         usernameField.setText("");
         passwordField.setText("");
     }
 
     // Returns to login screen and clears role-specific temporary state.
     private void logout() {
+        // End current session values.
         currentRole = null;
+        loggedInEmployeeNo = null;
         usernameField.setText("");
         passwordField.setText("");
         clearEmployeeProfile();
@@ -332,13 +373,27 @@ public class LoginGUI extends JFrame {
 
     // Loads and displays employee profile details in the Employee UI.
     private void loadEmployeeProfile() {
-        String empNo = empNoFieldEmployee.getText().trim();
-        if (empNo.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Please enter an employee number.",
-                    "Input Required",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
+        String empNo;
+        if (currentRole == UserRole.EMPLOYEE) {
+            // Employee role is locked to only one employee number.
+            if (loggedInEmployeeNo == null || loggedInEmployeeNo.isBlank()) {
+                JOptionPane.showMessageDialog(this,
+                        "No employee is linked to this session.",
+                        "Access Denied",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            empNo = loggedInEmployeeNo;
+            empNoFieldEmployee.setText(empNo);
+        } else {
+            empNo = empNoFieldEmployee.getText().trim();
+            if (empNo.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Please enter an employee number.",
+                        "Input Required",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
         }
 
         Employee emp = findByEmpNo(empNo);
@@ -350,7 +405,18 @@ public class LoginGUI extends JFrame {
             return;
         }
 
+        // Extra access check before showing profile data.
+        if (currentRole == UserRole.EMPLOYEE && !emp.getEmpNo().equals(loggedInEmployeeNo)) {
+            JOptionPane.showMessageDialog(this,
+                    "Unauthorized access. Employee number does not match logged-in account.",
+                    "Access Denied",
+                    JOptionPane.ERROR_MESSAGE);
+            showComputationButton.setEnabled(false);
+            return;
+        }
+
         selectedEmployeeProfile = emp;
+        // Fill profile fields in read-only text boxes.
         nameFieldEmployee.setText(emp.getLastName() + ", " + emp.getFirstName());
         birthdayFieldEmployee.setText(emp.getBirthday());
         hourlyRateFieldEmployee.setText(String.format("%.2f", emp.getHourlyRate()));
@@ -367,6 +433,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
+        // Open payroll details in a modal dialog (must close before returning).
         JDialog dialog = new JDialog(this, "Payroll Computation", true);
         dialog.setLayout(new BorderLayout(0, 8));
         dialog.setSize(760, 560);
@@ -390,6 +457,7 @@ public class LoginGUI extends JFrame {
 
     // Processes payroll report for one employee number.
     private void displayPayrollForOne() {
+        // Payroll dashboard: generate report for one entered employee number.
         String empNo = empNoFieldPayroll.getText().trim();
         if (empNo.isEmpty()) {
             JOptionPane.showMessageDialog(this,
@@ -413,6 +481,7 @@ public class LoginGUI extends JFrame {
 
     // Processes payroll reports for all employees.
     private void displayPayrollForAll() {
+        // Only payroll_staff can process all employees.
         if (!requirePayrollStaffAccess("Process Payroll (All Employees)")) {
             return;
         }
@@ -436,6 +505,7 @@ public class LoginGUI extends JFrame {
 
     // Shows consolidated monthly payroll summary for all employees.
     private void displayPayrollSummary() {
+        // Only payroll_staff can view summary totals.
         if (!requirePayrollStaffAccess("View Payroll Summary")) {
             return;
         }
@@ -453,6 +523,7 @@ public class LoginGUI extends JFrame {
 
     // Searches and shows basic employee details in the payroll dashboard output area.
     private void displayPayrollEmployeeDetails() {
+        // Payroll dashboard: show basic details of one employee number.
         String empNo = empNoFieldPayroll.getText().trim();
         if (empNo.isEmpty()) {
             JOptionPane.showMessageDialog(this,
@@ -476,6 +547,7 @@ public class LoginGUI extends JFrame {
 
     // Clears employee profile fields and resets button state.
     private void clearEmployeeProfile() {
+        // Reset all employee-view state when logging out or switching sessions.
         selectedEmployeeProfile = null;
         if (empNoFieldEmployee != null) {
             empNoFieldEmployee.setText("");
@@ -496,6 +568,7 @@ public class LoginGUI extends JFrame {
 
     // Restricts sensitive payroll actions to payroll_staff role only.
     private boolean requirePayrollStaffAccess(String actionName) {
+        // Guard clause for staff-only dashboard actions.
         if (currentRole == UserRole.PAYROLL_STAFF) {
             return true;
         }
@@ -509,13 +582,91 @@ public class LoginGUI extends JFrame {
 
     // Checks credentials and returns matching role.
     private UserRole authenticate(String username, String password) {
-        if ("employee".equals(username) && "12345".equals(password)) {
+        // Valid account #1: regular employee account.
+        if (EMPLOYEE_USERNAME.equals(username) && DEFAULT_PASSWORD.equals(password)) {
             return UserRole.EMPLOYEE;
         }
-        if ("payroll_staff".equals(username) && "12345".equals(password)) {
+        // Valid account #2: payroll staff account.
+        if (PAYROLL_STAFF_USERNAME.equals(username) && DEFAULT_PASSWORD.equals(password)) {
             return UserRole.PAYROLL_STAFF;
         }
         return null;
+    }
+
+    // Resolves which employee number is tied to a specific employee account.
+    private String resolveEmployeeAccountEmpNo(String username) {
+        // Current mapping uses one fixed employee account.
+        if (EMPLOYEE_USERNAME.equals(username)) {
+            return DEFAULT_EMPLOYEE_ACCOUNT_EMP_NO;
+        }
+        return null;
+    }
+
+    // Prompts employee to enter the linked employee number before showing employee data.
+    private boolean promptEmployeeNumberVerification(String expectedEmpNo) {
+        // Prevent login to an unmapped/nonexistent employee record.
+        if (findByEmpNo(expectedEmpNo) == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Mapped employee number does not exist in employee records.",
+                    "Data Error",
+                    JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+
+        while (true) {
+            // Ask for employee number after successful username/password check.
+            String enteredEmpNo = JOptionPane.showInputDialog(
+                    this,
+                    "Enter Employee Number",
+                    "Employee Verification",
+                    JOptionPane.QUESTION_MESSAGE
+            );
+
+            if (enteredEmpNo == null) {
+                // User clicked Cancel: allow return to login page.
+                int cancelChoice = JOptionPane.showConfirmDialog(
+                        this,
+                        "Return to login page?",
+                        "Verification Cancelled",
+                        JOptionPane.YES_NO_OPTION,
+                        JOptionPane.QUESTION_MESSAGE
+                );
+                if (cancelChoice == JOptionPane.YES_OPTION) {
+                    return false;
+                }
+                continue;
+            }
+
+            enteredEmpNo = enteredEmpNo.trim();
+            if (enteredEmpNo.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Please enter an employee number.",
+                        "Input Required",
+                        JOptionPane.WARNING_MESSAGE);
+                continue;
+            }
+
+            if (expectedEmpNo.equals(enteredEmpNo)) {
+                // Verified: entered value matches logged-in account mapping.
+                return true;
+            }
+
+            // Mismatch: show required security message and let user choose next step.
+            int option = JOptionPane.showOptionDialog(
+                    this,
+                    "Unauthorized access. Employee number does not match logged-in account.",
+                    "Access Denied",
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.ERROR_MESSAGE,
+                    null,
+                    new String[]{"Retry", "Return to Login"},
+                    "Retry"
+            );
+
+            if (option != 0) {
+                return false;
+            }
+        }
     }
 
     // Finds one employee by employee number.
@@ -532,6 +683,7 @@ public class LoginGUI extends JFrame {
     private String buildPayrollReport(Employee emp) {
         StringBuilder sb = new StringBuilder();
 
+        // Build cutoff reports from June to December.
         for (int month = 6; month <= 12; month++) {
             appendMonthlySection(sb, emp, month);
         }
@@ -611,6 +763,8 @@ public class LoginGUI extends JFrame {
         String monthName = MONTH_NAMES[month];
         int monthDays = YearMonth.of(YEAR, month).lengthOfMonth();
         double[] hours = PayrollController.getAttendance(emp.getEmpNo(), attendanceRecords, month);
+
+        // Split hours by cutoff period: 1-15 and 16-end of month.
         double firstHalf = hours[0];
         double secondHalf = hours[1];
 
