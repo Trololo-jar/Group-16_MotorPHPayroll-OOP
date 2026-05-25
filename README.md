@@ -133,7 +133,7 @@ To run the program, the following are required:
 ## Using Apache NetBeans IDE
 
 1. Open Apache NetBeans IDE
-2. Open the `PayrollSystem` project
+2. Open the `MotorphPayrollSystem` project
 3. Right-click the project
 4. Select `Run Project`
 
