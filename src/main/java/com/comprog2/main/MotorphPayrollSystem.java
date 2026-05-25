@@ -1,13 +1,14 @@
 package com.comprog2.main;
 
+import java.util.List;
+import java.util.Scanner;
+
+import javax.swing.SwingUtilities;
+
 import com.comprog2.controller.PayrollController;
 import com.comprog2.gui.LoginGUI;
 import com.comprog2.model.Attendance;
 import com.comprog2.model.Employee;
-
-import java.util.List;
-import java.util.Scanner;
-import javax.swing.SwingUtilities;
 
 /**
  * Application entry point and shared constants.
