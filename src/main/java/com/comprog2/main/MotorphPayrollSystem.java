@@ -49,8 +49,8 @@ import java.util.List;
 public class MotorphPayrollSystem {
     
     // ==== GLOBAL VARIABLES ====
-    public static final String EMP_FILE = "src\\main\\java\\com\\comprog2\\MotorPH_Employee Data - Employee Details.csv";
-    public static final String ATT_FILE = "src\\main\\java\\com\\comprog2\\MotorPH_Employee Data - Attendance Record.csv";
+    public static final String EMP_FILE = "src\\main\\java\\com\\comprog2\\employee_details.csv";
+    public static final String ATT_FILE = "src\\main\\java\\com\\comprog2\\attendance_record.csv";
     public static final int YEAR = 2024;
     public static final int COL_EMP_NO = 0;
     public static final int COL_LAST_NAME = 1;
