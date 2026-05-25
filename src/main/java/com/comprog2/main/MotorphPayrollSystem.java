@@ -1,5 +1,7 @@
 package com.comprog2.main;
-import com.comprog2.model.Attendance; //import attendance model 
+import com.comprog2.model.Attendance; //import attendance model
+import com.comprog2.model.Employee; // import employee model
+
 
 // ===== IMPORTS =====
 // BufferedReader allows rading text files line by line
@@ -62,9 +64,11 @@ public class MotorphPayrollSystem {
     public static final int COL_LOGOUT = 5;
     
     //EMPLOYEE DATA
+    //Use Employee.java variables here
+    //Reference Employee class
     // loads employee file into memory (List of String arrays)
-    public static List<String[]> loadEmployees(String EMP_FILE) {
-        List<String[]> employees = new ArrayList<>();
+    public static List<Employee> loadEmployees(String EMP_FILE) {
+        List<Employee> employees = new ArrayList<>();
 
         try (BufferedReader br = new BufferedReader(new FileReader(EMP_FILE))) {
             br.readLine(); // skip header
@@ -75,7 +79,24 @@ public class MotorphPayrollSystem {
 
                 // split csv safely (handles commas inside quotes)
                 String[] data = line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
-                employees.add(data);
+                // we need to remove this since we have separated and specificly declared the data we want to use                
+                //employees.add(data); 
+                //Declare the data we want to fetch
+                //create object here for Employee
+                // and store it in data String Array
+                //Determine which column 
+                Employee emp = new Employee(
+                        data[0],
+                        data[1],
+                        data[2],
+                        data[3],
+                        //the last one should be declared as double since the original variable is double
+                        //use utility method to parse double as a string since we will need to display this in the GUI
+                        Double.parseDouble(data[18])
+                );
+                //then add it in theobject emp you declared above
+                employees.add(emp);
+                
             }
         } catch (Exception e) {
             System.out.println("Error reading employee file.");
@@ -331,23 +352,31 @@ public class MotorphPayrollSystem {
     // helper method for processing payroll for employee
     // for one employee across multiple months
     // finds employee using employee number
-    public static String[] getEmployeeData(List<String[]> employees, String empNo) {
-        for (String[] emp : employees) {
-            if (emp[COL_EMP_NO].equals(empNo)) {
-                return emp;
+    // Change Employee reference
+    public static Employee getEmployeeData(List<Employee> employees, String empNo) {
+        //Update reference
+        for (Employee emp : employees) {
+            if (emp.getEmpNo().equals(empNo)) {
+                return emp; // need to find String referenced by this emp.
             }
         }
         return null; // employee not found
     }
 
     // processes payroll for ONE employee
-        public static void processPayrollForEmployee(String[] emp, List<Attendance> records) {
+        public static void processPayrollForEmployee(Employee emp, List<Attendance> records) {
 
-            String empNo = emp[COL_EMP_NO];
-            String lastName = emp[COL_LAST_NAME];
-            String firstName = emp[COL_FIRST_NAME];
-            String birthday = emp[COL_BIRTHDAY];
-            double hourlyRate = Double.parseDouble(emp[COL_HOURLY_RATE]);
+//            String empNo = emp[COL_EMP_NO];
+//            String lastName = emp[COL_LAST_NAME];
+//            String firstName = emp[COL_FIRST_NAME];
+//            String birthday = emp[COL_BIRTHDAY];
+//            double hourlyRate = Double.parseDouble(emp[COL_HOURLY_RATE]);
+
+                String empNo = emp.getEmpNo();
+                String lastName = emp.getLastName();
+                String firstName = emp.getFirstName();
+                String birthday = emp.getBirthday();
+                double hourlyRate = emp.getHourlyRate();   
 
             for (int month = 6; month <= 12; month++) {
 
@@ -372,20 +401,20 @@ public class MotorphPayrollSystem {
         }
 
     // processes payroll for ALL employees
-    public static void processPayrollForAllEmployees(List<String[]> employees, List<Attendance> records) {
-        for (String[] emp : employees) {
+    public static void processPayrollForAllEmployees(List<Employee> employees, List<Attendance> records) {
+        for (Employee emp : employees) {
             processPayrollForEmployee(emp, records);
         }
     }
 
     // ==== MAIN PROGRAM ====
     // execution of the Java program starts here
-    
+    // Dont forget to change employee references here
     public static void main(String[] args) {
 
         Scanner scanner = new Scanner(System.in);
-
-        List<String[]> employees = loadEmployees(EMP_FILE);
+        // changed reference from String[] to Employee
+        List<Employee> employees = loadEmployees(EMP_FILE); 
         List<Attendance> attendanceRecords = loadAttendance(ATT_FILE);
         while (true) {    
             System.out.println("===========MOTORPH LOGIN===========");
@@ -413,7 +442,7 @@ public class MotorphPayrollSystem {
             }
         }
     }
-    
+ 
     private static boolean authenticate(String username, String password) {
         return (username.equals("employee") && password.equals("12345")) ||
                (username.equals("payroll_staff") && password.equals("12345"));
@@ -444,11 +473,11 @@ public class MotorphPayrollSystem {
     }
     
     //DISPLAY FOR EMPLOYEE FLOW
-    public static void handleEmployeeFlow(Scanner scanner, List<String[]> employees) {
+    public static void handleEmployeeFlow(Scanner scanner, List<Employee> employees) {
 
         // Employee ID validation loop
         String empNo;
-        String[] emp;
+        Employee emp;
         System.out.println("===================================");    
         while (true) {
             System.out.print("Enter Employee Number: ");
@@ -465,14 +494,18 @@ public class MotorphPayrollSystem {
 
         // ✅ Display employee details
         System.out.println("===================================");
-        System.out.println("Employee # : " + emp[0]);
-        System.out.println("Employee Name : " + emp[1] + ", " + emp[2]);
-        System.out.println("Birthday : " + emp[3]);
+//        System.out.println("Employee # : " + emp[0]);
+//        System.out.println("Employee Name : " + emp[1] + ", " + emp[2]);
+//        System.out.println("Birthday : " + emp[3]);
+        //Update print
+        System.out.println("Employee # : " + emp.getEmpNo());
+        System.out.println("Employee Name : " + emp.getLastName()+ ", "+ emp.getFirstName());
+        System.out.println("Employee Birthday : " + emp.getBirthday());
 
     }  
     
     //DISPLAY FOR PAYROLL STAFF FLOW
-    public static void handlePayrollFlow(Scanner scanner, List<String[]> employees, List<Attendance> records) {
+    public static void handlePayrollFlow(Scanner scanner, List<Employee> employees, List<Attendance> records) {
         while(true) {
             System.out.println("===================================");
             System.out.println("[1] Process Payroll");
@@ -501,7 +534,8 @@ public class MotorphPayrollSystem {
             if (subChoice == 1) {
 
                 String empNo;
-                String[] emp;
+                //Change to Employee emp
+                Employee emp;
                 System.out.println("===================================");
                 while (true) {
                     System.out.print("Enter Employee Number: ");
