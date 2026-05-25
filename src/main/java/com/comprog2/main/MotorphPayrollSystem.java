@@ -17,27 +17,7 @@ import java.util.List;
 
 // ===== MAIN CLASS =====
 // declare a PayrollSystem
-// all program logic exists inside this class
-
-// moved to another class Attendance
-////Parsing the CSV used for the Payroll and EMployee Info
-//class Attendance {
-//    String empNo;
-//    int month;
-//    int day;
-//    int year;
-//    LocalTime login;
-//    LocalTime logout;
-//    
-//    public Attendance(String empNo, int month, int day, int year, LocalTime login, LocalTime logout) {
-//        this.empNo = empNo;
-//        this.month = month;
-//        this.day = day;
-//        this.year = year;
-//        this.login = login;
-//        this.logout = logout;
-//    }
-//}
+// all program logic exists inside this clas
 
 public class MotorphPayrollSystem {
     
@@ -157,10 +137,6 @@ public class MotorphPayrollSystem {
 
         // ✅ Display employee details
         System.out.println("===================================");
-//        System.out.println("Employee # : " + emp[0]);
-//        System.out.println("Employee Name : " + emp[1] + ", " + emp[2]);
-//        System.out.println("Birthday : " + emp[3]);
-        //Update print
         System.out.println("Employee # : " + emp.getEmpNo());
         System.out.println("Employee Name : " + emp.getLastName()+ ", "+ emp.getFirstName());
         System.out.println("Employee Birthday : " + emp.getBirthday());
