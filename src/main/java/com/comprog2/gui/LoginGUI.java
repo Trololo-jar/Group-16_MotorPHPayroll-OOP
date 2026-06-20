@@ -31,13 +31,13 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 
+import com.comprog2.controller.PayrollController;
 import com.comprog2.filehandler.CSVHandler;
 import static com.comprog2.main.MotorphPayrollSystem.ATT_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.EMP_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.YEAR;
 import com.comprog2.model.Attendance;
 import com.comprog2.model.Employee;
-import com.comprog2.service.SalaryComputationModule;
 import com.comprog2.util.DialogUtils;
 import com.comprog2.util.ValidationUtils;
 
@@ -1114,30 +1114,71 @@ public class LoginGUI extends JFrame {
      * @return the complete formatted payroll report text
      */
     private String buildPayrollReport(Employee emp) {
-        SalaryComputationModule.SalaryComputationResult result = SalaryComputationModule.computeSalary(emp, attendanceRecords);
-        emp.setComputedGross(result.getTotalGross());
-        emp.setComputedDeductions(result.getTotalDeductions());
-        emp.setComputedNet(result.getTotalNet());
-
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("Employee Number: %s\n", emp.getEmpNo()));
         sb.append(String.format("Name: %s, %s\n", emp.getLastName(), emp.getFirstName()));
+        sb.append(String.format("Birthday: %s\n", emp.getBirthday()));
         sb.append(String.format("Hourly Rate: %.2f\n", emp.getHourlyRate()));
         sb.append(String.format("Pay Coverage: June - December %d\n\n", YEAR));
-        sb.append(String.format("%-12s %-12s %-14s %-16s %-14s%n", "Month", "Hours", "Gross", "Deductions", "Net"));
-        for (int index = 0; index < SalaryComputationModule.MONTH_PERIODS; index++) {
-            int month = SalaryComputationModule.START_MONTH + index;
-            sb.append(String.format("%-12s %12.2f %14.2f %16.2f %14.2f%n",
-                    MONTH_NAMES[month],
-                    result.getMonthlyHours()[index],
-                    result.getMonthlyGross()[index],
-                    result.getMonthlyDeductions()[index],
-                    result.getMonthlyNet()[index]));
+
+        double totalGross = 0.0;
+        double totalDeductions = 0.0;
+        double totalNet = 0.0;
+
+        for (int month = 6; month <= 12; month++) {
+            String monthName = MONTH_NAMES[month];
+            double[] hours = PayrollController.getAttendance(emp.getEmpNo(), attendanceRecords, month);
+            double firstHalf = hours[0];
+            double secondHalf = hours[1];
+
+            double gross1 = firstHalf * emp.getHourlyRate();
+            double gross2 = secondHalf * emp.getHourlyRate();
+            double monthlyGross = gross1 + gross2;
+
+            double sss = PayrollController.computeSSS(monthlyGross);
+            double philhealth = PayrollController.computePhilHealth(monthlyGross);
+            double pagibig = PayrollController.computePagIbig(monthlyGross);
+            double tax = PayrollController.computeWithholdingTax(monthlyGross);
+            double totalDed = sss + philhealth + pagibig + tax;
+
+            double net1 = gross1; // first cutoff has no deductions in existing logic
+            double net2 = Math.max(0, gross2 - totalDed);
+
+            totalGross += monthlyGross;
+            totalDeductions += totalDed;
+            totalNet += net1 + net2;
+
+            sb.append(String.format("================ %s ================\n", monthName));
+            sb.append(String.format("Employee No.: %s\n", emp.getEmpNo()));
+            sb.append(String.format("Employee: %s, %s\n", emp.getLastName(), emp.getFirstName()));
+            sb.append(String.format("Birthday: %s\n", emp.getBirthday()));
+            sb.append("\n");
+            sb.append(String.format("===== Cutoff Date: %s 1 to 15 =====\n", monthName));
+            sb.append(String.format("Total Hours Worked: %.2f\n", firstHalf));
+            sb.append(String.format("Gross Salary: %.2f\n", gross1));
+            sb.append(String.format("Net Salary: %.2f\n", net1));
+            sb.append("\n");
+            sb.append(String.format("==== Cutoff Date: %s 16 to %d ====\n", monthName, java.time.YearMonth.of(YEAR, month).lengthOfMonth()));
+            sb.append(String.format("Total Hours Worked: %.2f\n", secondHalf));
+            sb.append(String.format("Gross Salary: %.2f\n", gross2));
+            sb.append("Deductions\n");
+            sb.append(String.format("    SSS: %.2f\n", sss));
+            sb.append(String.format("    PhilHealth: %.2f\n", philhealth));
+            sb.append(String.format("    Pag-IBIG: %.2f\n", pagibig));
+            sb.append(String.format("    Tax: %.2f\n", tax));
+            sb.append(String.format("    Total Deductions: %.2f\n", totalDed));
+            sb.append(String.format("Net Salary: %.2f\n", net2));
+            sb.append("\n");
         }
-        sb.append("\n");
-        sb.append(String.format("Total Gross: %.2f%n", result.getTotalGross()));
-        sb.append(String.format("Total Deductions: %.2f%n", result.getTotalDeductions()));
-        sb.append(String.format("Total Net Pay: %.2f%n", result.getTotalNet()));
+
+        emp.setComputedGross(totalGross);
+        emp.setComputedDeductions(totalDeductions);
+        emp.setComputedNet(totalNet);
+
+        sb.append(String.format("Total Gross: %.2f%n", totalGross));
+        sb.append(String.format("Total Deductions: %.2f%n", totalDeductions));
+        sb.append(String.format("Total Net Pay: %.2f%n", totalNet));
+
         return sb.toString();
     }
 
