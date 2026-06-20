@@ -11,7 +11,6 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.event.KeyEvent;
-import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -32,14 +31,13 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 
-import com.comprog2.controller.PayrollController;
 import com.comprog2.filehandler.CSVHandler;
 import static com.comprog2.main.MotorphPayrollSystem.ATT_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.EMP_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.YEAR;
 import com.comprog2.model.Attendance;
 import com.comprog2.model.Employee;
-import com.comprog2.util.AttendanceIndexer;
+import com.comprog2.service.SalaryComputationModule;
 import com.comprog2.util.DialogUtils;
 import com.comprog2.util.ValidationUtils;
 
@@ -67,7 +65,6 @@ public class LoginGUI extends JFrame {
     private final List<Employee> employees;
     private final Map<String, Employee> employeeById;
     private final List<Attendance> attendanceRecords;
-    private final AttendanceIndexer attendanceIndexer;
 
     // Shared navigation components.
     private CardLayout cards;
@@ -111,7 +108,6 @@ public class LoginGUI extends JFrame {
         employeeById = employees.stream()
                 .collect(Collectors.toMap(Employee::getEmpNo, emp -> emp, (existing, duplicate) -> existing));
         attendanceRecords = CSVHandler.loadAttendance(ATT_FILE);
-        attendanceIndexer = new AttendanceIndexer(attendanceRecords);
 
         setResizable(true);
         initComponents();
@@ -318,13 +314,13 @@ public class LoginGUI extends JFrame {
         empNoFieldPayroll.addActionListener(e -> displayPayrollEmployeeDetails());
         toolbarPanel.add(empNoFieldPayroll);
 
-        JButton singlePayrollButton = new JButton("Process Single");
-        singlePayrollButton.setToolTipText("Generate payroll for the entered employee.");
+        JButton singlePayrollButton = new JButton("Compute Salary");
+        singlePayrollButton.setToolTipText("Compute salary for the entered employee.");
         singlePayrollButton.addActionListener(e -> displayPayrollForOne());
         toolbarPanel.add(singlePayrollButton);
 
-        JButton allPayrollButton = new JButton("Process All");
-        allPayrollButton.setToolTipText("Generate payroll for all employees.");
+        JButton allPayrollButton = new JButton("Compute All Salaries");
+        allPayrollButton.setToolTipText("Compute payroll for all employees and save results.");
         allPayrollButton.addActionListener(e -> displayPayrollForAll());
         toolbarPanel.add(allPayrollButton);
 
@@ -616,9 +612,13 @@ public class LoginGUI extends JFrame {
         }
 
         updatePayrollDetailFields(emp);
-        setPayrollStatus("Payroll processed for employee " + emp.getEmpNo() + ".");
-        outputAreaPayroll.setText("Processing payroll...\n");
-        outputAreaPayroll.setText(buildPayrollReport(emp));
+        String report = buildPayrollReport(emp);
+        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+            setPayrollStatus("Salary computed and saved for employee " + emp.getEmpNo() + ".");
+        } else {
+            setPayrollStatus("Salary computed for employee " + emp.getEmpNo() + ". Save failed.");
+        }
+        outputAreaPayroll.setText(report);
     }
 
     /**
@@ -647,6 +647,11 @@ public class LoginGUI extends JFrame {
             sb.append("\n=======================================================\n\n");
         }
 
+        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+            setPayrollStatus("All employee salaries computed and saved.");
+        } else {
+            setPayrollStatus("All salaries computed, but save failed.");
+        }
         outputAreaPayroll.setText(sb.toString());
     }
 
@@ -819,7 +824,10 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee updated = new Employee(empNo, lastName, firstName, birthday, Double.parseDouble(hourlyRate));
+        Employee updated = new Employee(empNo, lastName, firstName, birthday,
+                existing.getAddress(), existing.getPhoneNumber(), existing.getSssNo(), existing.getPhilhealthNo(), existing.getTinNo(), existing.getPagibigNo(),
+                existing.getStatus(), existing.getPosition(), existing.getImmediateSupervisor(), existing.getBasicSalary(), existing.getRiceSubsidy(), existing.getPhoneAllowance(), existing.getClothingAllowance(),
+                existing.getGrossSemiMonthlyRate(), Double.parseDouble(hourlyRate), existing.getComputedGross(), existing.getComputedDeductions(), existing.getComputedNet());
         int index = employees.indexOf(existing);
         if (index >= 0) {
             employees.set(index, updated);
@@ -1106,13 +1114,30 @@ public class LoginGUI extends JFrame {
      * @return the complete formatted payroll report text
      */
     private String buildPayrollReport(Employee emp) {
+        SalaryComputationModule.SalaryComputationResult result = SalaryComputationModule.computeSalary(emp, attendanceRecords);
+        emp.setComputedGross(result.getTotalGross());
+        emp.setComputedDeductions(result.getTotalDeductions());
+        emp.setComputedNet(result.getTotalNet());
+
         StringBuilder sb = new StringBuilder();
-
-        // Build cutoff reports from June to December.
-        for (int month = 6; month <= 12; month++) {
-            appendMonthlySection(sb, emp, month);
+        sb.append(String.format("Employee Number: %s\n", emp.getEmpNo()));
+        sb.append(String.format("Name: %s, %s\n", emp.getLastName(), emp.getFirstName()));
+        sb.append(String.format("Hourly Rate: %.2f\n", emp.getHourlyRate()));
+        sb.append(String.format("Pay Coverage: June - December %d\n\n", YEAR));
+        sb.append(String.format("%-12s %-12s %-14s %-16s %-14s%n", "Month", "Hours", "Gross", "Deductions", "Net"));
+        for (int index = 0; index < SalaryComputationModule.MONTH_PERIODS; index++) {
+            int month = SalaryComputationModule.START_MONTH + index;
+            sb.append(String.format("%-12s %12.2f %14.2f %16.2f %14.2f%n",
+                    MONTH_NAMES[month],
+                    result.getMonthlyHours()[index],
+                    result.getMonthlyGross()[index],
+                    result.getMonthlyDeductions()[index],
+                    result.getMonthlyNet()[index]));
         }
-
+        sb.append("\n");
+        sb.append(String.format("Total Gross: %.2f%n", result.getTotalGross()));
+        sb.append(String.format("Total Deductions: %.2f%n", result.getTotalDeductions()));
+        sb.append(String.format("Total Net Pay: %.2f%n", result.getTotalNet()));
         return sb.toString();
     }
 
@@ -1128,55 +1153,10 @@ public class LoginGUI extends JFrame {
         sb.append(String.format("Name: %s, %s\n", emp.getLastName(), emp.getFirstName()));
         sb.append(String.format("Birthday: %s\n", emp.getBirthday()));
         sb.append(String.format("Hourly Rate: %.2f\n", emp.getHourlyRate()));
+        sb.append(String.format("Computed Gross: %.2f\n", emp.getComputedGross()));
+        sb.append(String.format("Computed Deductions: %.2f\n", emp.getComputedDeductions()));
+        sb.append(String.format("Computed Net: %.2f\n", emp.getComputedNet()));
         return sb.toString();
     }
 
-    /**
-     * Appends one month of payroll breakdown details to the given report builder.
-     *
-     * @param sb    the report builder to append text into
-     * @param emp   the employee whose payroll details are being appended
-     * @param month the month number (1-12) for the report section
-     */
-    private void appendMonthlySection(StringBuilder sb, Employee emp, int month) {
-        String monthName = MONTH_NAMES[month];
-        int monthDays = YearMonth.of(YEAR, month).lengthOfMonth();
-        double[] hours = attendanceIndexer.getMonthlyHours(emp.getEmpNo(), month);
-
-        // Split hours by cutoff period: 1-15 and 16-end of month.
-        double firstHalf = hours[0];
-        double secondHalf = hours[1];
-
-        double gross1 = firstHalf * emp.getHourlyRate();
-        double gross2 = secondHalf * emp.getHourlyRate();
-        double monthlyGross = gross1 + gross2;
-
-        double sss = PayrollController.computeSSS(monthlyGross);
-        double philhealth = PayrollController.computePhilHealth(monthlyGross);
-        double pagibig = PayrollController.computePagIbig(monthlyGross);
-        double tax = PayrollController.computeWithholdingTax(monthlyGross);
-        double totalDeductions = sss + philhealth + pagibig + tax;
-
-        sb.append(String.format("================ %s ================\n", monthName));
-        sb.append(String.format("Employee No.: %s\n", emp.getEmpNo()));
-        sb.append(String.format("Employee: %s, %s\n", emp.getLastName(), emp.getFirstName()));
-        sb.append(String.format("Birthday: %s\n", emp.getBirthday()));
-        sb.append("\n");
-        sb.append(String.format("===== Cutoff Date: %s 1 to 15 =====\n", monthName));
-        sb.append(String.format("Total Hours Worked: %s\n", firstHalf));
-        sb.append(String.format("Gross Salary: %s\n", gross1));
-        sb.append(String.format("Net Salary: %s\n", gross1));
-        sb.append("\n");
-        sb.append(String.format("==== Cutoff Date: %s 16 to %d ====\n", monthName, monthDays));
-        sb.append(String.format("Total Hours Worked: %s\n", secondHalf));
-        sb.append(String.format("Gross Salary: %s\n", gross2));
-        sb.append("Deductions\n");
-        sb.append(String.format("    SSS: %s\n", sss));
-        sb.append(String.format("    PhilHealth: %s\n", philhealth));
-        sb.append(String.format("    Pag-IBIG: %s\n", pagibig));
-        sb.append(String.format("    Tax: %s\n", tax));
-        sb.append(String.format("    Total Deductions: %s\n", totalDeductions));
-        sb.append(String.format("Net Salary: %s\n", Math.max(0, gross2 - totalDeductions)));
-        sb.append("\n");
-    }
 }
