@@ -1,9 +1,12 @@
 package com.comprog2.filehandler;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -165,4 +168,41 @@ public class CSVHandler {
     private static String[] parseCsvLine(String line) {
         return line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
     }
-}
+    public static boolean saveEmployees(String empFile, List<Employee> employees) {
+        try (PrintWriter writer = new PrintWriter(new BufferedWriter(new FileWriter(empFile)))) {
+            writer.println(EMPLOYEE_CSV_HEADER);
+            for (Employee employee : employees) {
+                writer.println(buildEmployeeCsvLine(employee));
+            }
+            return true;
+        } catch (IOException e) {
+            DialogUtils.showError(null,
+                    "Unable to save employee file: " + e.getMessage(),
+                    "Save Error");
+            return false;
+        }
+    }
+
+    private static String buildEmployeeCsvLine(Employee emp) {
+        return String.join(",",
+                escapeCsvField(emp.getEmpNo()),
+                escapeCsvField(emp.getLastName()),
+                escapeCsvField(emp.getFirstName()),
+                escapeCsvField(emp.getBirthday()),
+                "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+                escapeCsvField(String.format("%.2f", emp.getHourlyRate()))
+        );
+    }
+
+    private static String escapeCsvField(String field) {
+        if (field == null) {
+            return "";
+        }
+        String escaped = field.replace("\"", "\"\"");
+        if (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n") || escaped.contains("\r")) {
+            return "\"" + escaped + "\"";
+        }
+        return escaped;
+    }
+
+    private static final String EMPLOYEE_CSV_HEADER = "Employee #,Last Name,First Name,Birthday,Address,Phone Number,SSS #,Philhealth #,TIN #,Pag-ibig #,Status,Position,Immediate Supervisor,Basic Salary,Rice Subsidy,Phone Allowance,Clothing Allowance,Gross Semi-monthly Rate,Hourly Rate";}
