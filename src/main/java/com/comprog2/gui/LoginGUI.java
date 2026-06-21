@@ -65,7 +65,7 @@ public class LoginGUI extends JFrame {
     };
     
     // Handles employee record management actions.
-    private EmployeeController employeeController;
+    private final EmployeeController employeeController;
     
     // Data used by the GUI.
     private final List<Employee> employees;
@@ -844,7 +844,6 @@ public class LoginGUI extends JFrame {
                 existing.getAddress(), existing.getPhoneNumber(), existing.getSssNo(), existing.getPhilhealthNo(), existing.getTinNo(), existing.getPagibigNo(),
                 existing.getStatus(), existing.getPosition(), existing.getImmediateSupervisor(), existing.getBasicSalary(), existing.getRiceSubsidy(), existing.getPhoneAllowance(), existing.getClothingAllowance(),
                 existing.getGrossSemiMonthlyRate(), Double.parseDouble(hourlyRate), existing.getComputedGross(), existing.getComputedDeductions(), existing.getComputedNet());
-        int index = employees.indexOf(existing);
         
         // This handles updating the employee records and saving changes
         if (employeeController.updateEmployee(updated)) {
