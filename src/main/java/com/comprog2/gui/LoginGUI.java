@@ -32,6 +32,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 
 import com.comprog2.controller.PayrollController;
+import com.comprog2.controller.EmployeeController;
 import com.comprog2.filehandler.CSVHandler;
 import static com.comprog2.main.MotorphPayrollSystem.ATT_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.EMP_FILE;
@@ -46,6 +47,8 @@ import com.comprog2.util.ValidationUtils;
  */
 public class LoginGUI extends JFrame {
 
+    
+    
     private enum UserRole {
         EMPLOYEE,
         PAYROLL_STAFF
@@ -60,7 +63,10 @@ public class LoginGUI extends JFrame {
             "", "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
     };
-
+    
+    // Handles employee record management actions.
+    private EmployeeController employeeController;
+    
     // Data used by the GUI.
     private final List<Employee> employees;
     private final Map<String, Employee> employeeById;
@@ -108,7 +114,14 @@ public class LoginGUI extends JFrame {
         employeeById = employees.stream()
                 .collect(Collectors.toMap(Employee::getEmpNo, emp -> emp, (existing, duplicate) -> existing));
         attendanceRecords = CSVHandler.loadAttendance(ATT_FILE);
-
+        
+         // Initialize employee management controller
+        employeeController = new EmployeeController(
+                employees,
+                employeeById,
+                EMP_FILE
+        );
+        
         setResizable(true);
         initComponents();
     }

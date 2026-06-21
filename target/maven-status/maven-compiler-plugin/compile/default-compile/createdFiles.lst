@@ -1,6 +1,7 @@
-com\comprog2\filehandler\CSVHandler.class
+com\comprog2\model\Employee.class
 com\comprog2\main\MotorphPayrollSystem.class
 com\comprog2\controller\PayrollController.class
+com\comprog2\controller\EmployeeController.class
+com\comprog2\filehandler\CSVHandler.class
 com\comprog2\gui\LoginGUI.class
 com\comprog2\model\Attendance.class
-com\comprog2\model\Employee.class

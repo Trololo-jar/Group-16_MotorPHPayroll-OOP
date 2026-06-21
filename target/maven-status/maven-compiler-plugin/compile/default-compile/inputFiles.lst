@@ -1,6 +1,12 @@
+C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\controller\EmployeeController.java
 C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\controller\PayrollController.java
 C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\filehandler\CSVHandler.java
 C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\gui\LoginGUI.java
 C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\main\MotorphPayrollSystem.java
 C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\model\Attendance.java
 C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\model\Employee.java
+C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\service\DeductionCalculator.java
+C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\service\SalaryComputationModule.java
+C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\util\AttendanceIndexer.java
+C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\util\DialogUtils.java
+C:\CP2\Repository\Group14\MotorPHPayroll_CP2_Group14\src\main\java\com\comprog2\util\ValidationUtils.java
