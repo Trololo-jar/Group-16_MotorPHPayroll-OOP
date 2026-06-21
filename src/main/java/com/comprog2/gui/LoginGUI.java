@@ -757,13 +757,16 @@ public class LoginGUI extends JFrame {
         }
 
         Employee emp = new Employee(empNo, lastName, firstName, birthday, Double.parseDouble(hourlyRate));
-        employees.add(emp);
-        employeeById.put(empNo, emp);
-
-        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+        
+        // This controller handles employee creation and saving changes
+        if (employeeController.createEmployee(emp)) {
             setPayrollStatus("Created employee " + empNo + ".");
             updatePayrollDetailFields(emp);
             outputAreaPayroll.setText(buildEmployeeDetails(emp));
+        } else {
+             DialogUtils.showError(this,
+                "Unable to create employee record.",
+                "Create Failed");
         }
     }
 
