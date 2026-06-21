@@ -546,7 +546,7 @@ public class LoginGUI extends JFrame {
             }
         }
 
-        Employee emp = findByEmpNo(empNo);
+        Employee emp = employeeController.findByEmpNo(empNo);
         if (emp == null) {
             JOptionPane.showMessageDialog(this,
                     "Employee number not found.",
@@ -616,7 +616,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee emp = findByEmpNo(empNo);
+        Employee emp = employeeController.findByEmpNo(empNo);
         if (emp == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -677,7 +677,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee emp = findByEmpNo(empNo);
+        Employee emp = employeeController.findByEmpNo(empNo);
         if (emp == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -773,7 +773,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee existing = findByEmpNo(empNo);
+        Employee existing = employeeController.findByEmpNo(empNo);
         if (existing == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -860,7 +860,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee existing = findByEmpNo(empNo);
+        Employee existing = employeeController.findByEmpNo(empNo);
         if (existing == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -1046,7 +1046,7 @@ public class LoginGUI extends JFrame {
                 continue;
             }
 
-            if (findByEmpNo(enteredEmpNo) != null) {
+            if (employeeController.findByEmpNo(enteredEmpNo) != null) {
                 return enteredEmpNo;
             }
 
@@ -1065,19 +1065,6 @@ public class LoginGUI extends JFrame {
                 return null;
             }
         }
-    }
-
-    /**
-     * Looks up an employee record by its employee number.
-     *
-     * @param empNo the employee number to search for
-     * @return the matching {@link Employee}, or {@code null} if no match is found
-     */
-    private Employee findByEmpNo(String empNo) {
-        if (ValidationUtils.isBlank(empNo)) {
-            return null;
-        }
-        return employeeById.get(empNo);
     }
 
     private boolean validatePayrollEmployeeNumberInput(String empNo) {
