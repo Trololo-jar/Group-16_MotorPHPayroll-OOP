@@ -873,14 +873,16 @@ public class LoginGUI extends JFrame {
                 "Confirm Delete")) {
             return;
         }
-
-        employees.remove(existing);
-        employeeById.remove(empNo);
-        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+        
+        if (employeeController.deleteEmployee(empNo)) {
             setPayrollStatus("Deleted employee " + empNo + ".");
             empNameFieldPayroll.setText("");
             payCoverageFieldPayroll.setText("June - December 2024");
             outputAreaPayroll.setText("Employee " + empNo + " has been deleted.");
+        } else{
+            DialogUtils.showError(this,
+                "Unable to delete employee record.",
+                "Delete Failed");
         }
     }
 
