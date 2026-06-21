@@ -842,15 +842,16 @@ public class LoginGUI extends JFrame {
                 existing.getStatus(), existing.getPosition(), existing.getImmediateSupervisor(), existing.getBasicSalary(), existing.getRiceSubsidy(), existing.getPhoneAllowance(), existing.getClothingAllowance(),
                 existing.getGrossSemiMonthlyRate(), Double.parseDouble(hourlyRate), existing.getComputedGross(), existing.getComputedDeductions(), existing.getComputedNet());
         int index = employees.indexOf(existing);
-        if (index >= 0) {
-            employees.set(index, updated);
-        }
-        employeeById.put(empNo, updated);
-
-        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+        
+        // This handles updating the employee records and saving changes
+        if (employeeController.updateEmployee(updated)) {
             setPayrollStatus("Updated employee " + empNo + ".");
             updatePayrollDetailFields(updated);
             outputAreaPayroll.setText(buildEmployeeDetails(updated));
+        }else {
+            DialogUtils.showError(this,
+                "Unable to update employee record.",
+                "Update Failed");
         }
     }
 
