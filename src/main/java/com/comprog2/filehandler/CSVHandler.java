@@ -24,10 +24,32 @@ public class CSVHandler {
 
     // Attendance CSV column indexes.
     private static final int COL_EMP_NO = 0;
-    private static final int COL_DATE = 3;
-    private static final int COL_LOGIN = 4;
-    private static final int COL_LOGOUT = 5;
-    private static final int EMPLOYEE_HOURLY_RATE_COLUMN = 18;
+    private static final int COL_LAST_NAME = 1;
+    private static final int COL_FIRST_NAME = 2;
+    private static final int COL_BIRTHDAY = 3;
+    private static final int COL_ADDRESS = 4;
+    private static final int COL_PHONE = 5;
+    private static final int COL_SSS = 6;
+    private static final int COL_PHILHEALTH = 7;
+    private static final int COL_TIN = 8;
+    private static final int COL_PAGIBIG = 9;
+    private static final int COL_STATUS = 10;
+    private static final int COL_POSITION = 11;
+    private static final int COL_SUPERVISOR = 12;
+    private static final int COL_BASIC_SALARY = 13;
+    private static final int COL_RICE_SUBSIDY = 14;
+    private static final int COL_PHONE_ALLOWANCE = 15;
+    private static final int COL_CLOTHING_ALLOWANCE = 16;
+    private static final int COL_GROSS_SEMI_MONTHLY_RATE = 17;
+    private static final int COL_HOURLY_RATE = 18;
+    private static final int COL_COMPUTED_GROSS = 19;
+    private static final int COL_COMPUTED_DEDUCTIONS = 20;
+    private static final int COL_COMPUTED_NET = 21;
+
+    // Attendance CSV column indexes.
+    private static final int ATT_COL_DATE = 3;
+    private static final int ATT_COL_LOGIN = 4;
+    private static final int ATT_COL_LOGOUT = 5;
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("H:mm");
 
     /**
@@ -52,7 +74,7 @@ public class CSVHandler {
                 }
 
                 String[] data = parseCsvLine(line);
-                if (data.length <= EMPLOYEE_HOURLY_RATE_COLUMN) {
+                if (data.length <= COL_HOURLY_RATE) {
                     DialogUtils.showError(null,
                             "Skipping invalid employee record: missing fields.",
                             "Employee CSV Warning");
@@ -60,18 +82,39 @@ public class CSVHandler {
                 }
 
                 try {
-                    double hourlyRate = Double.parseDouble(data[EMPLOYEE_HOURLY_RATE_COLUMN].replaceAll("[\",]", "").trim());
+                    double hourlyRate = Double.parseDouble(data[COL_HOURLY_RATE].replaceAll("[\",]", "").trim());
+                    String computedGross = data.length > COL_COMPUTED_GROSS ? data[COL_COMPUTED_GROSS].trim() : "0";
+                    String computedDeductions = data.length > COL_COMPUTED_DEDUCTIONS ? data[COL_COMPUTED_DEDUCTIONS].trim() : "0";
+                    String computedNet = data.length > COL_COMPUTED_NET ? data[COL_COMPUTED_NET].trim() : "0";
+
                     Employee emp = new Employee(
-                            data[0].trim(),
-                            data[1].trim(),
-                            data[2].trim(),
-                            data[3].trim(),
-                            hourlyRate
+                            data[COL_EMP_NO].trim(),
+                            data[COL_LAST_NAME].trim(),
+                            data[COL_FIRST_NAME].trim(),
+                            data[COL_BIRTHDAY].trim(),
+                            safeString(data, COL_ADDRESS),
+                            safeString(data, COL_PHONE),
+                            safeString(data, COL_SSS),
+                            safeString(data, COL_PHILHEALTH),
+                            safeString(data, COL_TIN),
+                            safeString(data, COL_PAGIBIG),
+                            safeString(data, COL_STATUS),
+                            safeString(data, COL_POSITION),
+                            safeString(data, COL_SUPERVISOR),
+                            safeString(data, COL_BASIC_SALARY),
+                            safeString(data, COL_RICE_SUBSIDY),
+                            safeString(data, COL_PHONE_ALLOWANCE),
+                            safeString(data, COL_CLOTHING_ALLOWANCE),
+                            safeString(data, COL_GROSS_SEMI_MONTHLY_RATE),
+                            hourlyRate,
+                            parseDoubleOrZero(computedGross),
+                            parseDoubleOrZero(computedDeductions),
+                            parseDoubleOrZero(computedNet)
                     );
                     employees.add(emp);
                 } catch (NumberFormatException e) {
                     DialogUtils.showError(null,
-                            "Skipping employee record with invalid hourly rate: " + data[0],
+                            "Skipping employee record with invalid hourly rate: " + data[COL_EMP_NO],
                             "Employee CSV Warning");
                 }
             }
@@ -86,6 +129,21 @@ public class CSVHandler {
         }
 
         return employees;
+    }
+
+    private static String safeString(String[] data, int index) {
+        if (index < data.length) {
+            return data[index].trim();
+        }
+        return "";
+    }
+
+    private static double parseDoubleOrZero(String raw) {
+        try {
+            return Double.parseDouble(raw.replaceAll("[\",]", "").trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /**
@@ -111,7 +169,7 @@ public class CSVHandler {
                 }
 
                 String[] data = parseCsvLine(line);
-                if (data.length <= COL_LOGOUT) {
+                if (data.length <= ATT_COL_LOGOUT) {
                     DialogUtils.showError(null,
                             "Skipping invalid attendance record: missing fields.",
                             "Attendance CSV Warning");
@@ -120,7 +178,7 @@ public class CSVHandler {
 
                 try {
                     String empNo = data[COL_EMP_NO].trim();
-                    String[] dateParts = data[COL_DATE].trim().split("/");
+                    String[] dateParts = data[ATT_COL_DATE].trim().split("/");
                     if (dateParts.length != 3) {
                         throw new IllegalArgumentException("Invalid date format");
                     }
@@ -128,8 +186,8 @@ public class CSVHandler {
                     int month = Integer.parseInt(dateParts[0]);
                     int day = Integer.parseInt(dateParts[1]);
                     int year = Integer.parseInt(dateParts[2]);
-                    LocalTime login = LocalTime.parse(data[COL_LOGIN].trim(), TIME_FORMAT);
-                    LocalTime logout = LocalTime.parse(data[COL_LOGOUT].trim(), TIME_FORMAT);
+                    LocalTime login = LocalTime.parse(data[ATT_COL_LOGIN].trim(), TIME_FORMAT);
+                    LocalTime logout = LocalTime.parse(data[ATT_COL_LOGOUT].trim(), TIME_FORMAT);
 
                     records.add(new Attendance(empNo, month, day, year, login, logout));
                 } catch (NumberFormatException e) {
@@ -189,8 +247,24 @@ public class CSVHandler {
                 escapeCsvField(emp.getLastName()),
                 escapeCsvField(emp.getFirstName()),
                 escapeCsvField(emp.getBirthday()),
-                "", "", "", "", "", "", "", "", "", "", "", "", "", "",
-                escapeCsvField(String.format("%.2f", emp.getHourlyRate()))
+                escapeCsvField(emp.getAddress()),
+                escapeCsvField(emp.getPhoneNumber()),
+                escapeCsvField(emp.getSssNo()),
+                escapeCsvField(emp.getPhilhealthNo()),
+                escapeCsvField(emp.getTinNo()),
+                escapeCsvField(emp.getPagibigNo()),
+                escapeCsvField(emp.getStatus()),
+                escapeCsvField(emp.getPosition()),
+                escapeCsvField(emp.getImmediateSupervisor()),
+                escapeCsvField(emp.getBasicSalary()),
+                escapeCsvField(emp.getRiceSubsidy()),
+                escapeCsvField(emp.getPhoneAllowance()),
+                escapeCsvField(emp.getClothingAllowance()),
+                escapeCsvField(emp.getGrossSemiMonthlyRate()),
+                escapeCsvField(String.format("%.2f", emp.getHourlyRate())),
+                escapeCsvField(String.format("%.2f", emp.getComputedGross())),
+                escapeCsvField(String.format("%.2f", emp.getComputedDeductions())),
+                escapeCsvField(String.format("%.2f", emp.getComputedNet()))
         );
     }
 
@@ -205,4 +279,4 @@ public class CSVHandler {
         return escaped;
     }
 
-    private static final String EMPLOYEE_CSV_HEADER = "Employee #,Last Name,First Name,Birthday,Address,Phone Number,SSS #,Philhealth #,TIN #,Pag-ibig #,Status,Position,Immediate Supervisor,Basic Salary,Rice Subsidy,Phone Allowance,Clothing Allowance,Gross Semi-monthly Rate,Hourly Rate";}
+    private static final String EMPLOYEE_CSV_HEADER = "Employee #,Last Name,First Name,Birthday,Address,Phone Number,SSS #,Philhealth #,TIN #,Pag-ibig #,Status,Position,Immediate Supervisor,Basic Salary,Rice Subsidy,Phone Allowance,Clothing Allowance,Gross Semi-monthly Rate,Hourly Rate,Computed Gross,Computed Deductions,Computed Net";}

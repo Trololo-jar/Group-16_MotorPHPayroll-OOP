@@ -1,14 +1,14 @@
 package com.comprog2.controller;
 
-import com.comprog2.model.Attendance;
-import com.comprog2.model.Employee;
-
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.List;
 
 import static com.comprog2.main.MotorphPayrollSystem.YEAR;
+import com.comprog2.model.Attendance;
+import com.comprog2.model.Employee;
+import com.comprog2.service.DeductionCalculator;
 
 /**
  * Handles payroll-related computations and console payroll output.
@@ -56,44 +56,21 @@ public class PayrollController {
      * Computes SSS contribution from the amount passed by the caller.
      */
     public static double computeSSS(double grossSalary) {
-        double baseContribution = 135.0;
-        double increment = 22.5;
-        double salaryStep = 500.0;
-        double startingSalary = 3250.0;
-        double maxContribution = 1125.0;
-
-        if (grossSalary < startingSalary) {
-            return baseContribution;
-        }
-
-        int n = (int) ((grossSalary - startingSalary) / salaryStep) + 1;
-        return Math.min(baseContribution + increment * n, maxContribution);
+        return DeductionCalculator.computeSSS(grossSalary);
     }
 
     /**
      * Computes employee share of PhilHealth contribution.
      */
     public static double computePhilHealth(double grossSalary) {
-        double premium = grossSalary * 0.03;
-        if (grossSalary <= 10000) {
-            premium = 300;
-        } else if (grossSalary >= 60000) {
-            premium = 1800;
-        }
-        return premium / 2;
+        return DeductionCalculator.computePhilHealth(grossSalary);
     }
 
     /**
      * Computes Pag-IBIG contribution with a 100 PHP cap.
      */
     public static double computePagIbig(double grossSalary) {
-        double contribution;
-        if (grossSalary <= 1500) {
-            contribution = grossSalary * 0.01;
-        } else {
-            contribution = grossSalary * 0.02;
-        }
-        return Math.min(contribution, 100);
+        return DeductionCalculator.computePagIbig(grossSalary);
     }
 
     /**
@@ -102,19 +79,7 @@ public class PayrollController {
      * Note: In current usage, callers pass monthly gross income directly.
      */
     public static double computeWithholdingTax(double taxableIncome) {
-        if (taxableIncome <= 20832) {
-            return 0;
-        } else if (taxableIncome <= 33332) {
-            return (taxableIncome - 20833) * 0.20;
-        } else if (taxableIncome <= 66666) {
-            return 2500 + ((taxableIncome - 33333) * 0.25);
-        } else if (taxableIncome <= 166666) {
-            return 10833 + ((taxableIncome - 66667) * 0.30);
-        } else if (taxableIncome <= 666666) {
-            return 40833.33 + ((taxableIncome - 166667) * 0.32);
-        } else {
-            return 200833.33 + ((taxableIncome - 666667) * 0.35);
-        }
+        return DeductionCalculator.computeWithholdingTax(taxableIncome);
     }
 
     /**
