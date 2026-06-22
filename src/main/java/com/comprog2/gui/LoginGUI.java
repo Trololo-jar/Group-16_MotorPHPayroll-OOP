@@ -32,6 +32,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 
 import com.comprog2.controller.PayrollController;
+import com.comprog2.controller.EmployeeController;
 import com.comprog2.filehandler.CSVHandler;
 import static com.comprog2.main.MotorphPayrollSystem.ATT_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.EMP_FILE;
@@ -46,6 +47,8 @@ import com.comprog2.util.ValidationUtils;
  */
 public class LoginGUI extends JFrame {
 
+    
+    
     private enum UserRole {
         EMPLOYEE,
         PAYROLL_STAFF
@@ -60,7 +63,10 @@ public class LoginGUI extends JFrame {
             "", "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
     };
-
+    
+    // Handles employee record management actions.
+    private final EmployeeController employeeController;
+    
     // Data used by the GUI.
     private final List<Employee> employees;
     private final Map<String, Employee> employeeById;
@@ -108,7 +114,14 @@ public class LoginGUI extends JFrame {
         employeeById = employees.stream()
                 .collect(Collectors.toMap(Employee::getEmpNo, emp -> emp, (existing, duplicate) -> existing));
         attendanceRecords = CSVHandler.loadAttendance(ATT_FILE);
-
+        
+         // Initialize employee management controller
+        employeeController = new EmployeeController(
+                employees,
+                employeeById,
+                EMP_FILE
+        );
+        
         setResizable(true);
         initComponents();
     }
@@ -533,7 +546,7 @@ public class LoginGUI extends JFrame {
             }
         }
 
-        Employee emp = findByEmpNo(empNo);
+        Employee emp = employeeController.findByEmpNo(empNo);
         if (emp == null) {
             JOptionPane.showMessageDialog(this,
                     "Employee number not found.",
@@ -603,7 +616,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee emp = findByEmpNo(empNo);
+        Employee emp = employeeController.findByEmpNo(empNo);
         if (emp == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -664,7 +677,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee emp = findByEmpNo(empNo);
+        Employee emp = employeeController.findByEmpNo(empNo);
         if (emp == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -744,13 +757,16 @@ public class LoginGUI extends JFrame {
         }
 
         Employee emp = new Employee(empNo, lastName, firstName, birthday, Double.parseDouble(hourlyRate));
-        employees.add(emp);
-        employeeById.put(empNo, emp);
-
-        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+        
+        // This controller handles employee creation and saving changes
+        if (employeeController.createEmployee(emp)) {
             setPayrollStatus("Created employee " + empNo + ".");
             updatePayrollDetailFields(emp);
             outputAreaPayroll.setText(buildEmployeeDetails(emp));
+        } else {
+             DialogUtils.showError(this,
+                "Unable to create employee record.",
+                "Create Failed");
         }
     }
 
@@ -760,7 +776,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee existing = findByEmpNo(empNo);
+        Employee existing = employeeController.findByEmpNo(empNo);
         if (existing == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -828,16 +844,16 @@ public class LoginGUI extends JFrame {
                 existing.getAddress(), existing.getPhoneNumber(), existing.getSssNo(), existing.getPhilhealthNo(), existing.getTinNo(), existing.getPagibigNo(),
                 existing.getStatus(), existing.getPosition(), existing.getImmediateSupervisor(), existing.getBasicSalary(), existing.getRiceSubsidy(), existing.getPhoneAllowance(), existing.getClothingAllowance(),
                 existing.getGrossSemiMonthlyRate(), Double.parseDouble(hourlyRate), existing.getComputedGross(), existing.getComputedDeductions(), existing.getComputedNet());
-        int index = employees.indexOf(existing);
-        if (index >= 0) {
-            employees.set(index, updated);
-        }
-        employeeById.put(empNo, updated);
-
-        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+        
+        // This handles updating the employee records and saving changes
+        if (employeeController.updateEmployee(updated)) {
             setPayrollStatus("Updated employee " + empNo + ".");
             updatePayrollDetailFields(updated);
             outputAreaPayroll.setText(buildEmployeeDetails(updated));
+        }else {
+            DialogUtils.showError(this,
+                "Unable to update employee record.",
+                "Update Failed");
         }
     }
 
@@ -847,7 +863,7 @@ public class LoginGUI extends JFrame {
             return;
         }
 
-        Employee existing = findByEmpNo(empNo);
+        Employee existing = employeeController.findByEmpNo(empNo);
         if (existing == null) {
             DialogUtils.showError(this,
                     "Employee number not found.",
@@ -860,14 +876,16 @@ public class LoginGUI extends JFrame {
                 "Confirm Delete")) {
             return;
         }
-
-        employees.remove(existing);
-        employeeById.remove(empNo);
-        if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
+        
+        if (employeeController.deleteEmployee(empNo)) {
             setPayrollStatus("Deleted employee " + empNo + ".");
             empNameFieldPayroll.setText("");
             payCoverageFieldPayroll.setText("June - December 2024");
             outputAreaPayroll.setText("Employee " + empNo + " has been deleted.");
+        } else{
+            DialogUtils.showError(this,
+                "Unable to delete employee record.",
+                "Delete Failed");
         }
     }
 
@@ -1033,7 +1051,7 @@ public class LoginGUI extends JFrame {
                 continue;
             }
 
-            if (findByEmpNo(enteredEmpNo) != null) {
+            if (employeeController.findByEmpNo(enteredEmpNo) != null) {
                 return enteredEmpNo;
             }
 
@@ -1052,19 +1070,6 @@ public class LoginGUI extends JFrame {
                 return null;
             }
         }
-    }
-
-    /**
-     * Looks up an employee record by its employee number.
-     *
-     * @param empNo the employee number to search for
-     * @return the matching {@link Employee}, or {@code null} if no match is found
-     */
-    private Employee findByEmpNo(String empNo) {
-        if (ValidationUtils.isBlank(empNo)) {
-            return null;
-        }
-        return employeeById.get(empNo);
     }
 
     private boolean validatePayrollEmployeeNumberInput(String empNo) {
