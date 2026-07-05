@@ -33,6 +33,7 @@ import javax.swing.border.TitledBorder;
 
 import com.comprog2.controller.PayrollController;
 import com.comprog2.controller.EmployeeController;
+import com.comprog2.controller.PayrollSummaryController;
 import com.comprog2.filehandler.CSVHandler;
 import static com.comprog2.main.MotorphPayrollSystem.ATT_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.EMP_FILE;
@@ -336,6 +337,12 @@ public class LoginGUI extends JFrame {
         allPayrollButton.setToolTipText("Compute payroll for all employees and save results.");
         allPayrollButton.addActionListener(e -> displayPayrollForAll());
         toolbarPanel.add(allPayrollButton);
+        
+        //added button for payroll summary
+        JButton payrollSummaryButton = new JButton("Payroll Summary");
+        payrollSummaryButton.setToolTipText("Generate a company-wide payroll summary.");
+        payrollSummaryButton.addActionListener(e -> handlePayrollSummary());
+        toolbarPanel.add(payrollSummaryButton);
 
         JPanel topPanel = new JPanel(new BorderLayout(0, 10));
         topPanel.add(headerPanel, BorderLayout.NORTH);
@@ -1112,6 +1119,51 @@ public class LoginGUI extends JFrame {
         }
     }
 
+    /**
+     * Feature 5: Generates and displays a company wide payroll summary dialog
+     * Reuses PayrollSummaryController (reuses SalaryComputationModule from Feature 3)
+     */
+    private void handlePayrollSummary() {
+        if (employees == null || employees.isEmpty()) {
+            DialogUtils.showError(this,
+                    "No employee records found.",
+                    "Payroll Summary");
+            return;
+        }
+
+        PayrollSummaryController.PayrollSummary summary =
+                PayrollSummaryController.generatePayrollSummary(employees, attendanceRecords);
+
+        if (summary == null) {
+            DialogUtils.showError(this,
+                    "Unable to generate summary. No records to process.",
+                    "Payroll Summary");
+            return;
+        }
+
+        String message = PayrollSummaryController.formatSummaryMessage(summary);
+        DialogUtils.showInfo(this, message, "Payroll Summary");
+
+        // Optional part:  Ask to export
+        boolean export = DialogUtils.confirmYesNo(this,
+                "Export payroll summary to PayrollSummary.csv?",
+                "Export Summary");
+
+        if (export) {
+            boolean success = PayrollSummaryController.exportSummaryToCSV(
+                    summary, "PayrollSummary.csv");
+            if (success) {
+                DialogUtils.showInfo(this,
+                        "Payroll summary exported successfully.\nSaved as: PayrollSummary.csv",
+                        "Export Successful");
+            } else {
+                DialogUtils.showError(this,
+                        "Failed to export payroll summary.",
+                        "Export Error");
+            }
+        }
+    }
+    
     /**
      * Constructs the full payroll report for a single employee from June through December.
      *
