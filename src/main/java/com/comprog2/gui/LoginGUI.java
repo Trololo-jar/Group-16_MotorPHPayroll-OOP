@@ -584,7 +584,7 @@ public class LoginGUI extends JFrame {
         // Fill profile fields in read-only text boxes.
         nameFieldEmployee.setText(emp.getLastName() + ", " + emp.getFirstName());
         birthdayFieldEmployee.setText(emp.getBirthday());
-        hourlyRateFieldEmployee.setText(String.format("%.2f", emp.getHourlyRate()));
+        hourlyRateFieldEmployee.setText(String.valueOf(emp.getHourlyRate()));
         showComputationButton.setEnabled(true);
     }
 
@@ -805,7 +805,7 @@ public class LoginGUI extends JFrame {
         JTextField firstNameField = new JTextField(existing.getFirstName(), 12);
         JTextField lastNameField = new JTextField(existing.getLastName(), 12);
         JTextField birthdayField = new JTextField(existing.getBirthday(), 12);
-        JTextField hourlyRateField = new JTextField(String.format("%.2f", existing.getHourlyRate()), 12);
+        JTextField hourlyRateField = new JTextField(String.valueOf(existing.getHourlyRate()), 12);
 
         while (true) {
             JPanel panel = new JPanel(new GridBagLayout());
@@ -1268,10 +1268,10 @@ public class LoginGUI extends JFrame {
         sb.append(String.format("Employee Number: %s\n", emp.getEmpNo()));
         sb.append(String.format("Name: %s, %s\n", emp.getLastName(), emp.getFirstName()));
         sb.append(String.format("Birthday: %s\n", emp.getBirthday()));
-        sb.append(String.format("Hourly Rate: %.2f\n", emp.getHourlyRate()));
-        sb.append(String.format("Computed Gross: %.2f\n", emp.getComputedGross()));
-        sb.append(String.format("Computed Deductions: %.2f\n", emp.getComputedDeductions()));
-        sb.append(String.format("Computed Net: %.2f\n", emp.getComputedNet()));
+        sb.append(String.format("Hourly Rate: %s\n", emp.getHourlyRate()));
+        sb.append(String.format("Computed Gross: %s\n", emp.getComputedGross()));
+        sb.append(String.format("Computed Deductions: %s\n", emp.getComputedDeductions()));
+        sb.append(String.format("Computed Net: %s\n", emp.getComputedNet()));
         return sb.toString();
     }
 
