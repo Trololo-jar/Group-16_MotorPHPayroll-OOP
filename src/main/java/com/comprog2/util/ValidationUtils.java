@@ -6,6 +6,7 @@ package com.comprog2.util;
 public final class ValidationUtils {
 
     private static final String EMPLOYEE_ID_REGEX = "\\d+";
+    private static final String NAME_REGEX = "[A-Za-z]+(?:[ '\\-][A-Za-z]+)*";
 
     private ValidationUtils() {
         // Utility class: prevent instantiation.
@@ -27,6 +28,23 @@ public final class ValidationUtils {
 
     public static boolean isDigitsOnly(String value) {
         return value != null && value.matches(EMPLOYEE_ID_REGEX);
+    }
+
+    public static boolean isValidName(String value) {
+        String normalized = normalizeText(value);
+        return !normalized.isEmpty() && normalized.matches(NAME_REGEX);
+    }
+
+    public static boolean isValidPositiveAmount(String value) {
+        if (isBlank(value)) {
+            return false;
+        }
+        try {
+            double amount = Double.parseDouble(value);
+            return amount > 0;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 
     public static String normalizeText(String text) {
