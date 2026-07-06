@@ -261,10 +261,10 @@ public class CSVHandler {
                 escapeCsvField(emp.getPhoneAllowance()),
                 escapeCsvField(emp.getClothingAllowance()),
                 escapeCsvField(emp.getGrossSemiMonthlyRate()),
-                escapeCsvField(String.format("%.2f", emp.getHourlyRate())),
-                escapeCsvField(String.format("%.2f", emp.getComputedGross())),
-                escapeCsvField(String.format("%.2f", emp.getComputedDeductions())),
-                escapeCsvField(String.format("%.2f", emp.getComputedNet()))
+                escapeCsvField(String.valueOf(emp.getHourlyRate())),
+                escapeCsvField(String.valueOf(emp.getComputedGross())),
+                escapeCsvField(String.valueOf(emp.getComputedDeductions())),
+                escapeCsvField(String.valueOf(emp.getComputedNet()))
         );
     }
 
