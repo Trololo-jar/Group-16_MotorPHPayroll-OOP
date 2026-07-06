@@ -6,10 +6,12 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.util.Arrays;
 import java.util.List;
@@ -17,6 +19,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -28,6 +31,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 
@@ -40,6 +44,7 @@ import static com.comprog2.main.MotorphPayrollSystem.EMP_FILE;
 import static com.comprog2.main.MotorphPayrollSystem.YEAR;
 import com.comprog2.model.Attendance;
 import com.comprog2.model.Employee;
+import com.comprog2.service.SalaryComputationModule;
 import com.comprog2.util.DialogUtils;
 import com.comprog2.util.ValidationUtils;
 
@@ -76,6 +81,8 @@ public class LoginGUI extends JFrame {
     // Shared navigation components.
     private CardLayout cards;
     private JPanel cardPanel;
+    private CardLayout payrollModeLayout;
+    private JPanel payrollModeContent;
 
     // Login components.
     private JTextField usernameField;
@@ -98,8 +105,60 @@ public class LoginGUI extends JFrame {
     private JTextField payCoverageFieldPayroll;
     private JLabel payrollStatusLabel;
     private JTextArea outputAreaPayroll;
+    private JTextArea allOutputAreaPayroll;
     private UserRole currentRole;
     private String loggedInEmployeeNo;
+
+    private void styleActionButton(JButton button) {
+        button.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        button.setForeground(new Color(48, 67, 93));
+        button.setBackground(new Color(245, 248, 252));
+        button.setFocusPainted(false);
+        button.setOpaque(true);
+        button.setContentAreaFilled(true);
+        button.setBorder(new RoundedShadowBorder(14, new Color(214, 221, 230), new Color(168, 182, 198)));
+        button.setPreferredSize(new Dimension(220, 38));
+        button.setMaximumSize(new Dimension(220, 38));
+        button.setHorizontalAlignment(SwingConstants.CENTER);
+        button.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+    }
+
+    private static class RoundedShadowBorder extends AbstractBorder {
+        private final int radius;
+        private final Color shadowColor;
+        private final Color borderColor;
+
+        RoundedShadowBorder(int radius, Color shadowColor, Color borderColor) {
+            this.radius = radius;
+            this.shadowColor = shadowColor;
+            this.borderColor = borderColor;
+        }
+
+        @Override
+        public void paintBorder(java.awt.Component c, Graphics g, int x, int y, int width, int height) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(shadowColor);
+            g2.drawRoundRect(x + 2, y + 3, width - 5, height - 6, radius, radius);
+            g2.setColor(borderColor);
+            g2.drawRoundRect(x + 1, y + 1, width - 5, height - 6, radius, radius);
+            g2.dispose();
+        }
+
+        @Override
+        public Insets getBorderInsets(java.awt.Component c) {
+            return new Insets(4, 8, 6, 8);
+        }
+
+        @Override
+        public Insets getBorderInsets(java.awt.Component c, Insets insets) {
+            insets.top = 4;
+            insets.left = 8;
+            insets.bottom = 6;
+            insets.right = 8;
+            return insets;
+        }
+    }
 
     /**
      * Constructs the login and payroll GUI, loads data from CSV files, and prepares the main window.
@@ -184,24 +243,26 @@ public class LoginGUI extends JFrame {
         passwordField.setToolTipText("Enter your password.");
         form.add(passwordField, gbc);
 
-        panel.add(form, BorderLayout.CENTER);
-
         // Login button triggers credential checking.
         JButton loginButton = new JButton("Login");
         loginButton.setMnemonic(KeyEvent.VK_L);
         loginButton.addActionListener(e -> onLogin());
         getRootPane().setDefaultButton(loginButton);
 
+        gbc.gridx = 1;
+        gbc.gridy = 2;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.fill = GridBagConstraints.NONE;
+        form.add(loginButton, gbc);
+
+        panel.add(form, BorderLayout.CENTER);
+
         loginMessageLabel = new JLabel("Enter credentials and press Login.");
         loginMessageLabel.setForeground(Color.DARK_GRAY);
         loginMessageLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
 
         JPanel bottomPanel = new JPanel(new BorderLayout(0, 8));
-        bottomPanel.add(loginMessageLabel, BorderLayout.NORTH);
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        buttonPanel.add(loginButton);
-        bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
-
+        bottomPanel.add(loginMessageLabel, BorderLayout.CENTER);
         panel.add(bottomPanel, BorderLayout.SOUTH);
 
         return panel;
@@ -319,83 +380,64 @@ public class LoginGUI extends JFrame {
         title.setFont(new Font("Segoe UI", Font.BOLD, 20));
 
         JPanel headerPanel = new JPanel(new BorderLayout(0, 8));
-        headerPanel.add(title, BorderLayout.NORTH);
-        payrollStatusLabel = new JLabel("Enter an employee number then choose an action.", SwingConstants.LEFT);
+        JPanel headingPanel = new JPanel(new BorderLayout(0, 4));
+        headingPanel.add(title, BorderLayout.WEST);
+
+        JButton createEmployeeButton = new JButton("Create Employee");
+        createEmployeeButton.setPreferredSize(new Dimension(150, 34));
+        createEmployeeButton.setToolTipText("Create a new employee record.");
+        createEmployeeButton.addActionListener(e -> displayCreateEmployeeDialog());
+        styleActionButton(createEmployeeButton);
+
+        JPanel headerActionsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        headingPanel.add(headerActionsPanel, BorderLayout.EAST);
+        headerPanel.add(headingPanel, BorderLayout.NORTH);
+
+        payrollStatusLabel = new JLabel("Choose a payroll mode to begin.", SwingConstants.LEFT);
         payrollStatusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         payrollStatusLabel.setForeground(Color.DARK_GRAY);
         headerPanel.add(payrollStatusLabel, BorderLayout.SOUTH);
 
-        JPanel toolbarPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 8));
-        toolbarPanel.setBorder(BorderFactory.createTitledBorder("Payroll Actions"));
-        toolbarPanel.setBackground(Color.WHITE);
-        toolbarPanel.add(new JLabel("Employee Number:"));
-        empNoFieldPayroll = new JTextField(14);
-        empNoFieldPayroll.setToolTipText("Enter a numeric employee ID for payroll processing or record actions.");
-        empNoFieldPayroll.addActionListener(e -> displayPayrollEmployeeDetails());
-        toolbarPanel.add(empNoFieldPayroll);
+        JPanel modePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        modePanel.setBorder(BorderFactory.createTitledBorder("Payroll Menu"));
+        modePanel.setBackground(Color.WHITE);
 
-        JButton singlePayrollButton = new JButton("Compute Salary");
-        singlePayrollButton.setToolTipText("Compute salary for the entered employee.");
-        singlePayrollButton.addActionListener(e -> displayPayrollForOne());
-        toolbarPanel.add(singlePayrollButton);
+        JButton singleEmployeeModeButton = new JButton("Single Employee");
+        singleEmployeeModeButton.setToolTipText("Work with one employee at a time.");
+        singleEmployeeModeButton.addActionListener(e -> {
+            payrollModeLayout.show(payrollModeContent, "single");
+            setPayrollStatus("Single employee mode selected.");
+        });
+        styleActionButton(singleEmployeeModeButton);
 
-        JButton allPayrollButton = new JButton("Compute All Salaries");
-        allPayrollButton.setToolTipText("Compute payroll for all employees and save results.");
-        allPayrollButton.addActionListener(e -> displayPayrollForAll());
-        toolbarPanel.add(allPayrollButton);
-        
-        //added button for payroll summary
-        JButton payrollSummaryButton = new JButton("Payroll Summary");
-        payrollSummaryButton.setToolTipText("Generate a company-wide payroll summary.");
-        payrollSummaryButton.addActionListener(e -> handlePayrollSummary());
-        toolbarPanel.add(payrollSummaryButton);
+        JButton allEmployeesModeButton = new JButton("All Employees");
+        allEmployeesModeButton.setToolTipText("Work with the full employee list.");
+        allEmployeesModeButton.addActionListener(e -> {
+            payrollModeLayout.show(payrollModeContent, "all");
+            setPayrollStatus("All employees mode selected.");
+        });
+        styleActionButton(allEmployeesModeButton);
 
-        JPanel topPanel = new JPanel(new BorderLayout(0, 10));
-        topPanel.add(headerPanel, BorderLayout.NORTH);
-        topPanel.add(toolbarPanel, BorderLayout.SOUTH);
-        panel.add(topPanel, BorderLayout.NORTH);
+        modePanel.add(singleEmployeeModeButton);
+        modePanel.add(allEmployeesModeButton);
+        modePanel.add(createEmployeeButton);
 
-        JPanel main = new JPanel(new BorderLayout(12, 0));
+        JPanel topSectionPanel = new JPanel(new BorderLayout(0, 8));
+        topSectionPanel.add(headerPanel, BorderLayout.NORTH);
+        topSectionPanel.add(modePanel, BorderLayout.SOUTH);
+        panel.add(topSectionPanel, BorderLayout.NORTH);
 
-        JPanel menuPanel = new JPanel(new BorderLayout(0, 10));
-        menuPanel.setBorder(BorderFactory.createTitledBorder("Employee Management"));
-        menuPanel.setBackground(Color.WHITE);
+        payrollModeLayout = new CardLayout();
+        payrollModeContent = new JPanel(payrollModeLayout);
+        payrollModeContent.setBackground(Color.WHITE);
 
-        JPanel menuButtons = new JPanel(new GridLayout(0, 1, 0, 8));
+        JPanel singleCard = new JPanel(new BorderLayout(12, 0));
+        singleCard.setBackground(Color.WHITE);
 
-        Dimension buttonSize = new Dimension(260, 38);
+        JPanel singleOutputPanel = new JPanel(new BorderLayout(0, 10));
+        singleOutputPanel.setBorder(BorderFactory.createTitledBorder("EMPLOYEE DETAILS / PAYROLL OUTPUT"));
+        singleOutputPanel.setBackground(Color.WHITE);
 
-        JButton employeeDetailsButton = new JButton("View Employee Details");
-        employeeDetailsButton.setPreferredSize(buttonSize);
-        employeeDetailsButton.setToolTipText("Lookup basic employee details by number.");
-        employeeDetailsButton.addActionListener(e -> displayPayrollEmployeeDetails());
-        menuButtons.add(employeeDetailsButton);
-
-        JButton updateEmployeeButton = new JButton("Update Employee");
-        updateEmployeeButton.setPreferredSize(buttonSize);
-        updateEmployeeButton.setToolTipText("Update an existing employee record.");
-        updateEmployeeButton.addActionListener(e -> displayUpdateEmployeeDialog());
-        menuButtons.add(updateEmployeeButton);
-
-        JButton deleteEmployeeButton = new JButton("Delete Employee");
-        deleteEmployeeButton.setPreferredSize(buttonSize);
-        deleteEmployeeButton.setToolTipText("Remove an employee record.");
-        deleteEmployeeButton.addActionListener(e -> displayDeleteEmployeeDialog());
-        menuButtons.add(deleteEmployeeButton);
-
-        menuPanel.add(menuButtons, BorderLayout.NORTH);
-
-        JButton logoutButton = new JButton("Logout");
-        logoutButton.addActionListener(e -> logout());
-        JPanel logoutHolder = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        logoutHolder.add(logoutButton);
-        menuPanel.add(logoutHolder, BorderLayout.SOUTH);
-
-        JPanel outputPanel = new JPanel(new BorderLayout(0, 10));
-        outputPanel.setBorder(BorderFactory.createTitledBorder("EMPLOYEE DETAILS / PAYROLL OUTPUT"));
-        outputPanel.setBackground(Color.WHITE);
-
-        // Shared input field used by payroll dashboard actions.
         JPanel employeeDetails = new JPanel(new GridBagLayout());
         employeeDetails.setBorder(new EmptyBorder(8, 8, 8, 8));
         GridBagConstraints gbc = new GridBagConstraints();
@@ -420,27 +462,117 @@ public class LoginGUI extends JFrame {
         payCoverageFieldPayroll.setText("June - December 2024");
         employeeDetails.add(payCoverageFieldPayroll, gbc);
 
-        outputPanel.add(employeeDetails, BorderLayout.NORTH);
+        singleOutputPanel.add(employeeDetails, BorderLayout.NORTH);
 
         outputAreaPayroll = new JTextArea();
         outputAreaPayroll.setEditable(false);
         outputAreaPayroll.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        JScrollPane scroll = new JScrollPane(outputAreaPayroll);
-        outputPanel.add(scroll, BorderLayout.CENTER);
+        JScrollPane singleScroll = new JScrollPane(outputAreaPayroll);
+        singleOutputPanel.add(singleScroll, BorderLayout.CENTER);
 
-        main.add(menuPanel, BorderLayout.WEST);
-        main.add(outputPanel, BorderLayout.CENTER);
+        JPanel singleControls = new JPanel();
+        singleControls.setLayout(new BoxLayout(singleControls, BoxLayout.Y_AXIS));
+        singleControls.setBorder(BorderFactory.createTitledBorder("Single Employee Actions"));
+        singleControls.setBackground(Color.WHITE);
+        singleControls.setPreferredSize(new Dimension(280, 0));
 
-        panel.add(main, BorderLayout.CENTER);
+        JPanel employeeNumberPanel = new JPanel();
+        employeeNumberPanel.setLayout(new BoxLayout(employeeNumberPanel, BoxLayout.X_AXIS));
+        employeeNumberPanel.setBackground(Color.WHITE);
+        employeeNumberPanel.setBorder(new EmptyBorder(4, 0, 8, 0));
+        JLabel employeeNumberLabel = new JLabel("Employee Number:");
+        employeeNumberLabel.setPreferredSize(new Dimension(120, 24));
+        employeeNumberPanel.add(employeeNumberLabel);
+        empNoFieldPayroll = new JTextField(14);
+        empNoFieldPayroll.setToolTipText("Enter a numeric employee ID for payroll processing or record actions.");
+        empNoFieldPayroll.addActionListener(e -> displayPayrollEmployeeDetails());
+        empNoFieldPayroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        employeeNumberPanel.add(empNoFieldPayroll);
+        singleControls.add(employeeNumberPanel);
 
-        JButton createEmployeeButton = new JButton("Create Employee");
-        createEmployeeButton.setPreferredSize(new Dimension(180, 38));
-        createEmployeeButton.setToolTipText("Create a new employee record.");
-        createEmployeeButton.addActionListener(e -> displayCreateEmployeeDialog());
-        JPanel createPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 8));
-        createPanel.add(createEmployeeButton);
-        panel.add(createPanel, BorderLayout.SOUTH);
+        JPanel buttonStack = new JPanel();
+        buttonStack.setLayout(new BoxLayout(buttonStack, BoxLayout.Y_AXIS));
+        buttonStack.setBackground(Color.WHITE);
+        buttonStack.setBorder(new EmptyBorder(4, 0, 0, 0));
 
+        JButton singlePayrollButton = new JButton("Compute Salary");
+        singlePayrollButton.setToolTipText("Compute salary for the entered employee.");
+        singlePayrollButton.addActionListener(e -> displayPayrollForOne());
+        styleActionButton(singlePayrollButton);
+        buttonStack.add(singlePayrollButton);
+
+        JButton employeeDetailsButton = new JButton("View Employee Details");
+        employeeDetailsButton.setToolTipText("Lookup basic employee details by number.");
+        employeeDetailsButton.addActionListener(e -> displayPayrollEmployeeDetails());
+        styleActionButton(employeeDetailsButton);
+        buttonStack.add(employeeDetailsButton);
+
+        JButton updateEmployeeButton = new JButton("Update Employee");
+        updateEmployeeButton.setToolTipText("Update an existing employee record.");
+        updateEmployeeButton.addActionListener(e -> displayUpdateEmployeeDialog());
+        styleActionButton(updateEmployeeButton);
+        buttonStack.add(updateEmployeeButton);
+
+        JButton deleteEmployeeButton = new JButton("Delete Employee");
+        deleteEmployeeButton.setToolTipText("Remove an employee record.");
+        deleteEmployeeButton.addActionListener(e -> displayDeleteEmployeeDialog());
+        styleActionButton(deleteEmployeeButton);
+        buttonStack.add(deleteEmployeeButton);
+        singleControls.add(buttonStack);
+
+        singleCard.add(singleOutputPanel, BorderLayout.CENTER);
+        singleCard.add(singleControls, BorderLayout.EAST);
+
+        JPanel allCard = new JPanel(new BorderLayout(12, 0));
+        allCard.setBackground(Color.WHITE);
+
+        JPanel allControls = new JPanel();
+        allControls.setLayout(new BoxLayout(allControls, BoxLayout.Y_AXIS));
+        allControls.setBorder(BorderFactory.createTitledBorder("All Employees Actions"));
+        allControls.setBackground(Color.WHITE);
+        allControls.setPreferredSize(new Dimension(260, 0));
+
+        JButton viewAllEmployeesButton = new JButton("View Employee Details");
+        viewAllEmployeesButton.setToolTipText("Show all employee details in the output area.");
+        viewAllEmployeesButton.addActionListener(e -> displayAllEmployeeDetails());
+        styleActionButton(viewAllEmployeesButton);
+        allControls.add(viewAllEmployeesButton);
+
+        JButton computePayrollButton = new JButton("Compute Payroll");
+        computePayrollButton.setToolTipText("Compute payroll for all employees.");
+        computePayrollButton.addActionListener(e -> displayPayrollForAll());
+        styleActionButton(computePayrollButton);
+        allControls.add(computePayrollButton);
+
+        JButton printPayrollButton = new JButton("Print Payroll");
+        printPayrollButton.setToolTipText("Open the payroll summary for printing/exporting.");
+        printPayrollButton.addActionListener(e -> handlePrintPayroll());
+        styleActionButton(printPayrollButton);
+        allControls.add(printPayrollButton);
+
+        JPanel allOutputPanel = new JPanel(new BorderLayout(0, 10));
+        allOutputPanel.setBorder(BorderFactory.createTitledBorder("ALL EMPLOYEES / PAYROLL OUTPUT"));
+        allOutputPanel.setBackground(Color.WHITE);
+        allOutputAreaPayroll = new JTextArea();
+        allOutputAreaPayroll.setEditable(false);
+        allOutputAreaPayroll.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        JScrollPane allScroll = new JScrollPane(allOutputAreaPayroll);
+        allOutputPanel.add(allScroll, BorderLayout.CENTER);
+
+        allCard.add(allOutputPanel, BorderLayout.CENTER);
+        allCard.add(allControls, BorderLayout.EAST);
+
+        payrollModeContent.add(singleCard, "single");
+        payrollModeContent.add(allCard, "all");
+        panel.add(payrollModeContent, BorderLayout.CENTER);
+
+        JPanel footerActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
+        JButton logoutButton = new JButton("Logout");
+        logoutButton.addActionListener(e -> logout());
+        footerActions.add(logoutButton);
+        panel.add(footerActions, BorderLayout.SOUTH);
+
+        payrollModeLayout.show(payrollModeContent, "single");
         return panel;
     }
 
@@ -496,7 +628,7 @@ public class LoginGUI extends JFrame {
             currentRole = UserRole.PAYROLL_STAFF;
             loggedInEmployeeNo = null;
             empNoFieldPayroll.setText("");
-            outputAreaPayroll.setText("");
+            setPayrollOutput("");
             cards.show(cardPanel, "payroll");
         }
 
@@ -513,8 +645,8 @@ public class LoginGUI extends JFrame {
         loggedInEmployeeNo = null;
         usernameField.setText("");
         passwordField.setText("");
-        if (outputAreaPayroll != null) {
-            outputAreaPayroll.setText("");
+        if (outputAreaPayroll != null || allOutputAreaPayroll != null) {
+            setPayrollOutput("");
         }
         if (empNoFieldPayroll != null) {
             empNoFieldPayroll.setText("");
@@ -646,7 +778,7 @@ public class LoginGUI extends JFrame {
         } else {
             setPayrollStatus("Salary computed for employee " + emp.getEmpNo() + ". Save failed.");
         }
-        outputAreaPayroll.setText(report);
+        setPayrollOutput(report);
     }
 
     /**
@@ -668,11 +800,14 @@ public class LoginGUI extends JFrame {
         setPayrollStatus("Payroll processing started for all employees.");
         empNameFieldPayroll.setText("All employees");
         payCoverageFieldPayroll.setText("June - December 2024");
-        outputAreaPayroll.setText("Processing payroll for all employees...\n");
-        StringBuilder sb = new StringBuilder();
+        setPayrollOutput("Processing payroll for all employees...\n");
+
         for (Employee emp : employees) {
-            sb.append(buildPayrollReport(emp));
-            sb.append("\n=======================================================\n\n");
+            SalaryComputationModule.SalaryComputationResult result =
+                    SalaryComputationModule.computeSalary(emp, attendanceRecords);
+            emp.setComputedGross(result.getTotalGross());
+            emp.setComputedDeductions(result.getTotalDeductions());
+            emp.setComputedNet(result.getTotalNet());
         }
 
         if (CSVHandler.saveEmployees(EMP_FILE, employees)) {
@@ -680,7 +815,7 @@ public class LoginGUI extends JFrame {
         } else {
             setPayrollStatus("All salaries computed, but save failed.");
         }
-        outputAreaPayroll.setText(sb.toString());
+        setPayrollOutput(buildCombinedPayrollReportForAllEmployees());
     }
 
     /**
@@ -702,7 +837,7 @@ public class LoginGUI extends JFrame {
 
         updatePayrollDetailFields(emp);
         setPayrollStatus("Showing details for employee " + emp.getEmpNo() + ".");
-        outputAreaPayroll.setText(buildEmployeeDetails(emp));
+        setPayrollOutput(buildEmployeeDetails(emp));
     }
 
     private void displayCreateEmployeeDialog() {
@@ -777,7 +912,7 @@ public class LoginGUI extends JFrame {
             if (employeeController.createEmployee(emp)) {
                 setPayrollStatus("Created employee " + empNo + ".");
                 updatePayrollDetailFields(emp);
-                outputAreaPayroll.setText(buildEmployeeDetails(emp));
+                setPayrollOutput(buildEmployeeDetails(emp));
                 return;
             }
 
@@ -867,7 +1002,7 @@ public class LoginGUI extends JFrame {
             if (employeeController.updateEmployee(updated)) {
                 setPayrollStatus("Updated employee " + empNo + ".");
                 updatePayrollDetailFields(updated);
-                outputAreaPayroll.setText(buildEmployeeDetails(updated));
+                setPayrollOutput(buildEmployeeDetails(updated));
                 return;
             }
 
@@ -902,7 +1037,7 @@ public class LoginGUI extends JFrame {
             setPayrollStatus("Deleted employee " + empNo + ".");
             empNameFieldPayroll.setText("");
             payCoverageFieldPayroll.setText("June - December 2024");
-            outputAreaPayroll.setText("Employee " + empNo + " has been deleted.");
+            setPayrollOutput("Employee " + empNo + " has been deleted.");
         } else{
             DialogUtils.showError(this,
                 "Unable to delete employee record.",
@@ -1137,6 +1272,61 @@ public class LoginGUI extends JFrame {
         }
     }
 
+    private void setPayrollOutput(String text) {
+        if (outputAreaPayroll != null) {
+            outputAreaPayroll.setText(text);
+        }
+        if (allOutputAreaPayroll != null) {
+            allOutputAreaPayroll.setText(text);
+        }
+    }
+
+    /**
+     * Opens the payroll summary from the all-employees view.
+     */
+    private void handlePrintPayroll() {
+        if (employees == null || employees.isEmpty()) {
+            DialogUtils.showError(this,
+                    "No employee records found.",
+                    "Payroll Summary");
+            return;
+        }
+
+        handlePayrollSummary();
+    }
+
+    /**
+     * Displays a summary of all employee records in the output area.
+     */
+    private void displayAllEmployeeDetails() {
+        if (employees == null || employees.isEmpty()) {
+            DialogUtils.showError(this,
+                    "No employee records found.",
+                    "Employee Details");
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("All Employees Summary\n");
+        sb.append(String.format("Pay Coverage: June - December %d\n\n", YEAR));
+
+        for (Employee emp : employees) {
+            sb.append(String.format("Employee No.: %s\n", emp.getEmpNo()));
+            sb.append(String.format("Name: %s, %s\n", emp.getLastName(), emp.getFirstName()));
+            sb.append(String.format("Birthday: %s\n", emp.getBirthday()));
+            sb.append(String.format("Hourly Rate: %.2f\n", emp.getHourlyRate()));
+            sb.append(String.format("Computed Gross: %.2f\n", emp.getComputedGross()));
+            sb.append(String.format("Computed Deductions: %.2f\n", emp.getComputedDeductions()));
+            sb.append(String.format("Computed Net: %.2f\n", emp.getComputedNet()));
+            sb.append("\n");
+        }
+
+        empNameFieldPayroll.setText("All Employees");
+        payCoverageFieldPayroll.setText("June - December 2024");
+        setPayrollOutput(sb.toString());
+        setPayrollStatus("Showing all employee details.");
+    }
+
     /**
      * Feature 5: Generates and displays a company wide payroll summary dialog
      * Reuses PayrollSummaryController (reuses SalaryComputationModule from Feature 3)
@@ -1182,6 +1372,92 @@ public class LoginGUI extends JFrame {
         }
     }
     
+    /**
+     * Builds a company-wide payroll report grouped by cutoff period across all employees.
+     *
+     * @return the complete formatted payroll report text
+     */
+    private String buildCombinedPayrollReportForAllEmployees() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Combined Payroll Report for All Employees\n");
+        sb.append(String.format("Pay Coverage: June - December %d\n\n", YEAR));
+
+        double grandTotalGross = 0.0;
+        double grandTotalDeductions = 0.0;
+        double grandTotalNet = 0.0;
+
+        for (int month = 6; month <= 12; month++) {
+            String monthName = MONTH_NAMES[month];
+            double totalHoursFirst = 0.0;
+            double totalHoursSecond = 0.0;
+            double totalGrossFirst = 0.0;
+            double totalGrossSecond = 0.0;
+            double totalSssSecond = 0.0;
+            double totalPhilHealthSecond = 0.0;
+            double totalPagIbigSecond = 0.0;
+            double totalTaxSecond = 0.0;
+            double totalDeductionsSecond = 0.0;
+            double totalNetFirst = 0.0;
+            double totalNetSecond = 0.0;
+            int employeeCount = 0;
+
+            for (Employee emp : employees) {
+                SalaryComputationModule.SalaryComputationResult result =
+                        SalaryComputationModule.computeSalary(emp, attendanceRecords);
+                double[] monthlyDeductions = result.getMonthlyDeductions();
+                double[] hours = PayrollController.getAttendance(emp.getEmpNo(), attendanceRecords, month);
+                double firstHalf = hours[0];
+                double secondHalf = hours[1];
+
+                double gross1 = firstHalf * emp.getHourlyRate();
+                double gross2 = secondHalf * emp.getHourlyRate();
+                double totalDed = monthlyDeductions[month - 6];
+
+                double net1 = gross1;
+                double net2 = Math.max(0, gross2 - totalDed);
+
+                totalHoursFirst += firstHalf;
+                totalHoursSecond += secondHalf;
+                totalGrossFirst += gross1;
+                totalGrossSecond += gross2;
+                totalDeductionsSecond += totalDed;
+                totalNetFirst += net1;
+                totalNetSecond += net2;
+                employeeCount++;
+            }
+
+            grandTotalGross += totalGrossFirst + totalGrossSecond;
+            grandTotalDeductions += totalDeductionsSecond;
+            grandTotalNet += totalNetFirst + totalNetSecond;
+
+            sb.append(String.format("================ %s ================\n", monthName));
+            sb.append(String.format("Employees Processed: %d\n", employeeCount));
+            sb.append("\n");
+            sb.append(String.format("===== Cutoff Date: %s 1 to 15 =====\n", monthName));
+            sb.append(String.format("Total Hours Worked: %.2f\n", totalHoursFirst));
+            sb.append(String.format("Total Gross Salary: %.2f\n", totalGrossFirst));
+            sb.append(String.format("Total Net Salary: %.2f\n", totalNetFirst));
+            sb.append("\n");
+            sb.append(String.format("==== Cutoff Date: %s 16 to %d ====\n", monthName, java.time.YearMonth.of(YEAR, month).lengthOfMonth()));
+            sb.append(String.format("Total Hours Worked: %.2f\n", totalHoursSecond));
+            sb.append(String.format("Total Gross Salary: %.2f\n", totalGrossSecond));
+            sb.append("Deductions\n");
+            sb.append(String.format("    SSS: %.2f\n", totalSssSecond));
+            sb.append(String.format("    PhilHealth: %.2f\n", totalPhilHealthSecond));
+            sb.append(String.format("    Pag-IBIG: %.2f\n", totalPagIbigSecond));
+            sb.append(String.format("    Tax: %.2f\n", totalTaxSecond));
+            sb.append(String.format("    Total Deductions: %.2f\n", totalDeductionsSecond));
+            sb.append(String.format("Net Salary: %.2f\n", totalNetSecond));
+            sb.append("\n");
+        }
+
+        sb.append(String.format("Total Gross: %.2f%n", grandTotalGross));
+        sb.append(String.format("Total Deductions: %.2f%n", grandTotalDeductions));
+        sb.append(String.format("Total Net Pay: %.2f%n", grandTotalNet));
+
+        return sb.toString();
+    }
+
     /**
      * Constructs the full payroll report for a single employee from June through December.
      *
