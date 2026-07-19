@@ -6,14 +6,14 @@ import java.util.Scanner;
 import javax.swing.SwingUtilities;
 
 import com.comprog2.controller.PayrollController;
-import com.comprog2.gui.LoginGUI;
+import com.comprog2.gui.AppFrame;
 import com.comprog2.model.Attendance;
 import com.comprog2.model.Employee;
 
 /**
  * Application entry point and shared constants.
  *
- * Current runtime path:
+ * Current run time path:
  * - main() starts the Swing GUI (LoginGUI).
  *
  * Legacy console helper methods are retained below for reference/reuse.
@@ -46,9 +46,15 @@ public class MotorphPayrollSystem {
     // Starts the Swing GUI on the Event Dispatch Thread.
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            LoginGUI gui = new LoginGUI();
-            gui.setVisible(true);
-        });
+        ApplicationContext context =
+                new ApplicationContext(
+                        EMP_FILE,
+                        ATT_FILE
+                );
+
+        AppFrame frame = new AppFrame(context);
+        frame.setVisible(true);
+    });
     }
 
     // Legacy console login checker (not used by current GUI flow).
