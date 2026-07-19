@@ -156,3 +156,9 @@ The system includes validation mechanisms to handle:
 - Missing CSV entries
 - Incorrect login credentials
 - Empty or malformed attendance records
+
+# Test Case Document
+Test case document from Group 14's peer testing with Group 22's MotorPH Payroll System, including feedback and recommendations. 
+See file links below.
+- [Original Test Case Document](https://docs.google.com/spreadsheets/d/1v0AkK0OOLKnwX7HBEZLr4-0Fj8xXUc6w/edit?usp=sharing&ouid=108180249762585218509&rtpof=true&sd=true)
+- [Git Repository (Group 14 - MotorPH Payroll CP2)](https://github.com/MorsCodeee/MotorPHPayroll_CP2_Group14)
